@@ -1,11 +1,11 @@
 # Roadmap
 
 ## Stage 0 — Tools
-- [ ] JDK 21 (Amazon Corretto), Maven, Docker Desktop installed and verified
-- [ ] `git init`, `.gitignore`, first commit
+- [x] JDK 21 (Amazon Corretto), Maven, Docker Desktop installed and verified
+- [x] `git init`, `.gitignore`, first commit
 
 ## Stage 1 — Foundation: catalog-service
-- [ ] Parent POM (multi-module) + catalog-service from start.spring.io
+- [x] Parent POM (multi-module) + catalog-service from start.spring.io
 - [ ] docker-compose.yml with Postgres
 - [ ] Product entity, Flyway migration, REST CRUD (`/api/products`)
 - [ ] Validation + global error handler (RFC 7807 ProblemDetail)

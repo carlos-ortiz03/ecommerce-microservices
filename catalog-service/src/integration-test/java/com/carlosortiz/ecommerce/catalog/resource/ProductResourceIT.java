@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ProductResourceIntegrationTests {
+class ProductResourceIT {
 
 	private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT =
 			new ParameterizedTypeReference<>() {

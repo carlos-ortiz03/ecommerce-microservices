@@ -32,6 +32,13 @@ ROADMAP.md is the build plan. Stages 1–6 are the finished project; everything 
 - `resource/`: REST controllers, named `XxxResource`
 - `exception/`: custom exceptions and the `GlobalExceptionHandler`
 
+## Tests
+- Unit tests: `src/test/java`, named `*Test`, run by Surefire (`./mvnw test`). No Docker.
+- Integration tests: `src/integration-test/java`, named `*IT`, run by Failsafe (`./mvnw verify`). Real infra via Testcontainers.
+- Each service uses a different, deliberately chosen test approach (see ROADMAP.md):
+  catalog = JUnit + RestClient, order = REST Assured + Mockito, payment = Cucumber,
+  notification = Testcontainers Kafka + Awaitility. Don't standardize them.
+
 ## Working with the user
 - They're comfortable in existing Spring Boot codebases but haven't set one up from scratch, and they want hands-on practice.
 - For setup and new concepts: give steps and short explanations, let them do it, then review what they did.

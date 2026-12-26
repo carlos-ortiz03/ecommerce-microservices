@@ -1,4 +1,4 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.exception;
 
 public class DuplicateSkuException extends RuntimeException {
 

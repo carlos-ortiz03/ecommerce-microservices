@@ -1,5 +1,9 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.resource;
 
+import com.carlosortiz.ecommerce.catalog.model.CreateProductRequest;
+import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
+import com.carlosortiz.ecommerce.catalog.model.UpdateProductRequest;
+import com.carlosortiz.ecommerce.catalog.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -23,11 +27,11 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/products")
-public class ProductController {
+public class ProductResource {
 
 	private final ProductService service;
 
-	public ProductController(ProductService service) {
+	public ProductResource(ProductService service) {
 		this.service = service;
 	}
 

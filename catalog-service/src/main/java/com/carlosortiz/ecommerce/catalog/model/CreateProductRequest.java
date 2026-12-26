@@ -1,4 +1,4 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.model;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-// SKU is left out on purpose: it identifies the product to other systems, so it never changes
-public record UpdateProductRequest(
+public record CreateProductRequest(
+		@NotBlank @Size(max = 64) String sku,
 		@NotBlank @Size(max = 255) String name,
 		String description,
 		@NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal price,

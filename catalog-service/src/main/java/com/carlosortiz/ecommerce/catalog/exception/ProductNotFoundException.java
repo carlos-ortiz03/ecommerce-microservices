@@ -1,4 +1,4 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.exception;
 
 import java.util.UUID;
 

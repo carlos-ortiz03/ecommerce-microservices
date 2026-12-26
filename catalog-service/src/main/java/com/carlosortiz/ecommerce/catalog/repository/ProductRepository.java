@@ -1,5 +1,6 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.repository;
 
+import com.carlosortiz.ecommerce.catalog.model.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;

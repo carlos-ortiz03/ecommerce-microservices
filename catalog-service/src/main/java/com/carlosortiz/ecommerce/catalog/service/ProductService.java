@@ -1,5 +1,12 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.service;
 
+import com.carlosortiz.ecommerce.catalog.exception.DuplicateSkuException;
+import com.carlosortiz.ecommerce.catalog.exception.ProductNotFoundException;
+import com.carlosortiz.ecommerce.catalog.model.CreateProductRequest;
+import com.carlosortiz.ecommerce.catalog.model.Product;
+import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
+import com.carlosortiz.ecommerce.catalog.model.UpdateProductRequest;
+import com.carlosortiz.ecommerce.catalog.repository.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;

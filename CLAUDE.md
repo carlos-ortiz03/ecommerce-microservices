@@ -25,6 +25,13 @@ ROADMAP.md is the build plan. Stages 1–6 are the finished project; everything 
 - Work one stage at a time. Tick ROADMAP.md checkboxes as items are done.
 - Report only results that were actually measured. Never invent numbers.
 
+## Package layout (every service, under `com.carlosortiz.ecommerce.<service>`)
+- `model/`: JPA entities, request/response records, other domain types
+- `repository/`: Spring Data repositories
+- `service/`: business logic and transactions
+- `resource/`: REST controllers, named `XxxResource`
+- `exception/`: custom exceptions and the `GlobalExceptionHandler`
+
 ## Working with the user
 - They're comfortable in existing Spring Boot codebases but haven't set one up from scratch, and they want hands-on practice.
 - For setup and new concepts: give steps and short explanations, let them do it, then review what they did.

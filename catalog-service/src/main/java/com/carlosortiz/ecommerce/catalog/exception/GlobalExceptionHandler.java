@@ -1,7 +1,5 @@
-package com.carlosortiz.ecommerce.catalog;
+package com.carlosortiz.ecommerce.catalog.exception;
 
-import com.carlosortiz.ecommerce.catalog.product.DuplicateSkuException;
-import com.carlosortiz.ecommerce.catalog.product.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;

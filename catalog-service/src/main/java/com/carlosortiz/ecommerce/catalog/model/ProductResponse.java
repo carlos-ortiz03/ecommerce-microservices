@@ -1,4 +1,4 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -14,7 +14,7 @@ public record ProductResponse(
 		Instant createdAt,
 		Instant updatedAt) {
 
-	static ProductResponse from(Product product) {
+	public static ProductResponse from(Product product) {
 		return new ProductResponse(product.getId(), product.getSku(), product.getName(),
 				product.getDescription(), product.getPrice(), product.getStock(),
 				product.getCreatedAt(), product.getUpdatedAt());

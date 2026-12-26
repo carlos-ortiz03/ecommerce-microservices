@@ -1,4 +1,4 @@
-package com.carlosortiz.ecommerce.catalog.product;
+package com.carlosortiz.ecommerce.catalog.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -52,6 +52,8 @@ ROADMAP.md is the build plan. Stages 1–6 are the finished project; everything 
 - Remind the user to run `/clear` when a stage is finished.
 
 ## Subagents (`.claude/agents/`, from VoltAgent/awesome-claude-code-subagents)
-Not installed yet. Once they are: `code-reviewer` after each stage, `debugger` for unclear bugs,
+Installed (from upstream commit bb1ae62, 2026-12-21), each with a "Project constraints" preface added.
+Use: `code-reviewer` after each stage, `debugger` for unclear bugs,
 `spring-boot-engineer` only for large work, `deployment-engineer` for Stage 6.
+`code-reviewer` is review-only (no Write/Edit) and runs on Sonnet; the main session applies fixes.
 They're written for enterprise scale; this file decides the scope. Skip their "context manager" step.

@@ -58,7 +58,14 @@ class OrderResourceIT {
 	@BeforeEach
 	void setUp() {
 		api = new RequestSpecBuilder().setPort(port).setBasePath("/api/orders")
-				.setContentType(ContentType.JSON).build();
+				.setContentType(ContentType.JSON)
+				.addFilter((request, response, context) -> {
+					if (!request.getHeaders().hasHeaderWithName("Idempotency-Key")) {
+						request.header("Idempotency-Key", UUID.randomUUID().toString());
+					}
+					return context.next(request, response);
+				})
+				.build();
 	}
 
 	@Test
@@ -185,6 +192,44 @@ class OrderResourceIT {
 		given(api).get("/{id}", UUID.randomUUID()).then()
 				.statusCode(404).contentType("application/problem+json");
 		given(api).get("/not-a-uuid").then().statusCode(400);
+	}
+
+	@Test
+	void repeatedIdempotencyKeyReturnsTheSameOrder() {
+		UUID mug = productInCatalog("MUG", "10.00");
+		String key = UUID.randomUUID().toString();
+		long before = orders.count();
+
+		String first = checkout(key, line(mug, 1)).statusCode(201).extract().path("id");
+		checkout(key, line(mug, 1)).statusCode(201).body("id", equalTo(first)).body("items", hasSize(1));
+
+		assertThat(orders.count()).isEqualTo(before + 1);
+	}
+
+	@Test
+	void idempotencyKeyCannotBeReusedForDifferentItems() {
+		UUID mug = productInCatalog("MUG", "10.00");
+		String key = UUID.randomUUID().toString();
+		checkout(key, line(mug, 1)).statusCode(201);
+
+		checkout(key, line(mug, 2)).statusCode(422).contentType("application/problem+json");
+	}
+
+	@Test
+	void missingOrInvalidIdempotencyKeyIsAClientError() {
+		Map<String, Object> body = Map.of("items", List.of(line(UUID.randomUUID(), 1)));
+
+		given().port(port).contentType(ContentType.JSON).body(body).post("/api/orders").then()
+				.statusCode(400)
+				.contentType("application/problem+json")
+				.body("detail", containsString("Idempotency-Key"));
+		checkout(" ", line(UUID.randomUUID(), 1)).statusCode(400).body("errors", hasKey("Idempotency-Key"));
+		checkout("k".repeat(101), line(UUID.randomUUID(), 1)).statusCode(400)
+				.body("errors", hasKey("Idempotency-Key"));
+	}
+
+	private ValidatableResponse checkout(String key, Map<String, Object> line) {
+		return given(api).header("Idempotency-Key", key).body(Map.of("items", List.of(line))).post().then();
 	}
 
 	private String createOrder(UUID productId) {

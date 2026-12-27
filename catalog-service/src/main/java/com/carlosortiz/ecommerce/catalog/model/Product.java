@@ -59,6 +59,21 @@ public class Product {
 		this.stock = stock;
 	}
 
+	public boolean hasStock(int quantity) {
+		return stock >= quantity;
+	}
+
+	public void takeStock(int quantity) {
+		if (!hasStock(quantity)) {
+			throw new IllegalStateException("Product " + id + " has " + stock + " in stock, not " + quantity);
+		}
+		stock -= quantity;
+	}
+
+	public void returnStock(int quantity) {
+		stock += quantity;
+	}
+
 	@PrePersist
 	void onCreate() {
 		createdAt = Instant.now();

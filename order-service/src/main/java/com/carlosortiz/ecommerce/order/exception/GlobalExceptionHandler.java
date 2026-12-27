@@ -2,6 +2,7 @@ package com.carlosortiz.ecommerce.order.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.MethodParameter;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -10,8 +11,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.Map;
@@ -34,6 +37,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(UnknownProductException.class)
 	ProblemDetail handleUnknownProduct(UnknownProductException ex) {
+		return problem(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+	}
+
+	@ExceptionHandler(IdempotencyKeyReusedException.class)
+	ProblemDetail handleReusedIdempotencyKey(IdempotencyKeyReusedException ex) {
 		return problem(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
 	}
 
@@ -67,6 +75,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ex.getBindingResult().getFieldErrors()
 				.forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 
+		return validationFailed(errors, headers);
+	}
+
+	// Spring throws this instead of MethodArgumentNotValidException once any parameter has its own constraint: keep both
+	@Override
+	protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		Map<String, String> errors = new TreeMap<>();
+		ex.getBeanResults().forEach(result -> result.getFieldErrors()
+				.forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage())));
+		ex.getValueResults().forEach(result -> result.getResolvableErrors()
+				.forEach(error -> errors.putIfAbsent(nameOf(result.getMethodParameter()), error.getDefaultMessage())));
+		return validationFailed(errors, headers);
+	}
+
+	private static String nameOf(MethodParameter parameter) {
+		RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
+		return header != null ? header.value() : parameter.getParameterName();
+	}
+
+	private static ResponseEntity<Object> validationFailed(Map<String, String> errors, HttpHeaders headers) {
 		ProblemDetail body = problem(HttpStatus.BAD_REQUEST, "Validation failed");
 		body.setProperty("errors", errors);
 		return ResponseEntity.badRequest().headers(headers).body(body);

@@ -28,6 +28,9 @@ public class Order {
 	@Id
 	private UUID id;
 
+	@Column(name = "idempotency_key", nullable = false, updatable = false, unique = true, length = 100)
+	private String idempotencyKey;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private OrderStatus status;
@@ -52,11 +55,12 @@ public class Order {
 	protected Order() {
 	}
 
-	public Order(List<OrderItem> items) {
+	public Order(String idempotencyKey, List<OrderItem> items) {
 		if (items.isEmpty()) {
 			throw new IllegalArgumentException("An order needs at least one item");
 		}
 		this.id = UUID.randomUUID();
+		this.idempotencyKey = idempotencyKey;
 		this.status = OrderStatus.PENDING;
 		this.items.addAll(items);
 		this.total = items.stream().map(OrderItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);

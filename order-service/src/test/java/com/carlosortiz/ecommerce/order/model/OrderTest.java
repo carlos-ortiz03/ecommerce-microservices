@@ -16,7 +16,7 @@ class OrderTest {
 
 	@Test
 	void newOrderIsPendingAndTotalsItsLines() {
-		Order order = new Order(List.of(item("19.99", 2), item("5.00", 3)));
+		Order order = new Order("key-1", List.of(item("19.99", 2), item("5.00", 3)));
 
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
 		assertThat(order.getTotal()).isEqualByComparingTo("54.98");
@@ -24,13 +24,13 @@ class OrderTest {
 
 	@Test
 	void orderWithoutItemsIsRejected() {
-		assertThatThrownBy(() -> new Order(List.of())).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new Order("key-1", List.of())).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@ParameterizedTest
 	@CsvSource({"PAID", "FAILED", "CANCELLED"})
 	void pendingOrderCanReachEveryFinalStatus(OrderStatus target) {
-		Order order = new Order(List.of(item("1.00", 1)));
+		Order order = new Order("key-1", List.of(item("1.00", 1)));
 
 		moveTo(order, target);
 
@@ -43,7 +43,7 @@ class OrderTest {
 			"FAILED,PAID", "FAILED,FAILED", "FAILED,CANCELLED",
 			"CANCELLED,PAID", "CANCELLED,FAILED", "CANCELLED,CANCELLED"})
 	void finalStatusNeverChanges(OrderStatus current, OrderStatus next) {
-		Order order = new Order(List.of(item("1.00", 1)));
+		Order order = new Order("key-1", List.of(item("1.00", 1)));
 		moveTo(order, current);
 
 		assertThatThrownBy(() -> moveTo(order, next)).isInstanceOf(InvalidOrderTransitionException.class);

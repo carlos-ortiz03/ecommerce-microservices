@@ -22,12 +22,15 @@
 		<!-- Upgrade together with Spring Boot: 2026.0.x is for Boot 4.2 -->
 		<spring-cloud.version>2026.0.1</spring-cloud.version>
 		<rest-assured.version>7.0.1</rest-assured.version>
+		<cucumber.version>8.1.0</cucumber.version>
 		<wiremock.version>3.13.3</wiremock.version>
 	</properties>
 
 	<modules>
+		<module>event-contracts</module>
 		<module>catalog-service</module>
 		<module>order-service</module>
+		<module>payment-service</module>
 		<module>gateway</module>
 	</modules>
 
@@ -39,6 +42,18 @@
 				<version>${spring-cloud.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>io.cucumber</groupId>
+				<artifactId>cucumber-bom</artifactId>
+				<version>${cucumber.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>com.carlosortiz.ecommerce</groupId>
+				<artifactId>event-contracts</artifactId>
+				<version>${project.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>io.rest-assured</groupId>

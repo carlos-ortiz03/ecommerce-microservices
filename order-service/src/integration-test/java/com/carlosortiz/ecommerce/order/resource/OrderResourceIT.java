@@ -3,6 +3,7 @@ package com.carlosortiz.ecommerce.order.resource;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.carlosortiz.ecommerce.order.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.order.repository.OrderRepository;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
@@ -23,7 +24,9 @@ import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +53,9 @@ class OrderResourceIT {
 	@Autowired
 	private OrderRepository orders;
 
+	@Autowired
+	private CircuitBreakerRegistry breakers;
+
 	@LocalServerPort
 	private int port;
 
@@ -57,6 +63,7 @@ class OrderResourceIT {
 
 	@BeforeEach
 	void setUp() {
+		breakers.circuitBreaker("catalog").reset();
 		api = new RequestSpecBuilder().setPort(port).setBasePath("/api/orders")
 				.setContentType(ContentType.JSON)
 				.addFilter((request, response, context) -> {
@@ -132,6 +139,29 @@ class OrderResourceIT {
 		catalog.stubFor(get("/api/products/" + broken).willReturn(aResponse().withStatus(500)));
 
 		given(api).body(Map.of("items", List.of(line(broken, 1)))).post().then().statusCode(503);
+	}
+
+	@Test
+	void repeatedCatalogFailuresStopFurtherCalls() {
+		UUID broken = UUID.randomUUID();
+		catalog.stubFor(get("/api/products/" + broken).willReturn(aResponse().withStatus(500)));
+
+		for (int i = 0; i < 8; i++) {
+			given(api).body(Map.of("items", List.of(line(broken, 1)))).post().then()
+					.statusCode(503)
+					.contentType("application/problem+json");
+		}
+
+		catalog.verify(5, getRequestedFor(urlEqualTo("/api/products/" + broken)));
+	}
+
+	@Test
+	void unknownProductsDoNotCountAsCatalogFailures() {
+		for (int i = 0; i < 8; i++) {
+			given(api).body(Map.of("items", List.of(line(UUID.randomUUID(), 1)))).post().then().statusCode(422);
+		}
+
+		createOrder(productInCatalog("MUG", "10.00"));
 	}
 
 	@Test

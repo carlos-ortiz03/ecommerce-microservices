@@ -2,6 +2,8 @@ package com.carlosortiz.ecommerce.order.service;
 
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
+import com.carlosortiz.ecommerce.contracts.Topics;
+import com.carlosortiz.ecommerce.messaging.Outbox;
 import com.carlosortiz.ecommerce.order.exception.CatalogUnavailableException;
 import com.carlosortiz.ecommerce.order.exception.IdempotencyKeyReusedException;
 import com.carlosortiz.ecommerce.order.exception.InvalidOrderTransitionException;
@@ -18,8 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -46,13 +48,14 @@ class OrderServiceTest {
 	private CatalogClient catalog;
 
 	@Mock
-	private ApplicationEventPublisher events;
+	private Outbox outbox;
 
 	private OrderService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new OrderService(repository, catalog, events, Duration.ofSeconds(5));
+		service = new OrderService(repository, catalog, outbox, TransactionOperations.withoutTransaction(),
+				Duration.ofSeconds(5));
 	}
 
 	@Test
@@ -80,12 +83,13 @@ class OrderServiceTest {
 
 		assertThatThrownBy(() -> service.create("key-1", request)).isInstanceOf(CatalogUnavailableException.class);
 		verify(repository, never()).saveAndFlush(any());
-		verifyNoInteractions(events);
+		verifyNoInteractions(outbox);
 	}
 
 	@Test
 	void slowCatalogStopsTheOrderOnceTheTimeBudgetIsSpent() {
-		service = new OrderService(repository, catalog, events, Duration.ofMillis(10));
+		service = new OrderService(repository, catalog, outbox, TransactionOperations.withoutTransaction(),
+				Duration.ofMillis(10));
 		when(catalog.getProduct(any())).thenAnswer(call -> {
 			Thread.sleep(50);
 			return new CatalogProduct(call.getArgument(0), "MUG", "Mug", new BigDecimal("4.50"));
@@ -97,7 +101,7 @@ class OrderServiceTest {
 		assertThatThrownBy(() -> service.create("key-1", request)).isInstanceOf(CatalogUnavailableException.class);
 		verify(catalog, times(1)).getProduct(any());
 		verify(repository, never()).saveAndFlush(any());
-		verifyNoInteractions(events);
+		verifyNoInteractions(outbox);
 	}
 
 	@Test
@@ -108,7 +112,7 @@ class OrderServiceTest {
 
 		assertThat(service.cancel(order.getId()).status()).isEqualTo(OrderStatus.CANCELLED);
 		verify(repository).saveAndFlush(order);
-		verify(events).publishEvent(new OrderCancelled(order.getId()));
+		verify(outbox).publish(Topics.ORDERS, order.getId(), new OrderCancelled(order.getId()));
 	}
 
 	@Test
@@ -122,7 +126,7 @@ class OrderServiceTest {
 				.hasMessageContaining("PAID");
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
 		verify(repository, never()).saveAndFlush(any());
-		verifyNoInteractions(events);
+		verifyNoInteractions(outbox);
 	}
 
 	@Test
@@ -141,7 +145,7 @@ class OrderServiceTest {
 
 		OrderResponse order = service.create("key-1", requestFor(productId, 2));
 
-		verify(events).publishEvent(new OrderCreated(order.id(), new BigDecimal("9.00"),
+		verify(outbox).publish(Topics.ORDERS, order.id(), new OrderCreated(order.id(), new BigDecimal("9.00"),
 				List.of(new OrderCreated.Item(productId, 2))));
 	}
 
@@ -154,7 +158,7 @@ class OrderServiceTest {
 
 		assertThat(repeated.id()).isEqualTo(first.getId());
 		verify(repository, never()).saveAndFlush(any());
-		verifyNoInteractions(catalog, events);
+		verifyNoInteractions(catalog, outbox);
 	}
 
 	@Test
@@ -167,7 +171,7 @@ class OrderServiceTest {
 		when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate key"));
 
 		assertThat(service.create("key-1", requestFor(productId, 1)).id()).isEqualTo(winner.getId());
-		verifyNoInteractions(events);
+		verifyNoInteractions(outbox);
 	}
 
 	@Test

@@ -15,4 +15,9 @@ public final class Topics {
 	private Topics() {
 	}
 
+	// Dead-letter topics belong to one consumer: another service may have handled the same event without a problem
+	public static String deadLetter(String topic, String consumerGroup) {
+		return topic + "." + consumerGroup + ".dlt";
+	}
+
 }

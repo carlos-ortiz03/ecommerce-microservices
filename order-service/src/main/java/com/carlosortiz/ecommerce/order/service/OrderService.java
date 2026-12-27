@@ -2,6 +2,8 @@ package com.carlosortiz.ecommerce.order.service;
 
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
+import com.carlosortiz.ecommerce.contracts.Topics;
+import com.carlosortiz.ecommerce.messaging.Outbox;
 import com.carlosortiz.ecommerce.order.exception.CatalogUnavailableException;
 import com.carlosortiz.ecommerce.order.exception.IdempotencyKeyReusedException;
 import com.carlosortiz.ecommerce.order.exception.OrderNotFoundException;
@@ -15,10 +17,10 @@ import com.carlosortiz.ecommerce.order.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -38,15 +40,18 @@ public class OrderService {
 
 	private final CatalogClient catalog;
 
-	private final ApplicationEventPublisher events;
+	private final Outbox outbox;
+
+	private final TransactionOperations transactions;
 
 	private final Duration catalogTimeBudget;
 
-	public OrderService(OrderRepository repository, CatalogClient catalog, ApplicationEventPublisher events,
-			@Value("${catalog.time-budget}") Duration catalogTimeBudget) {
+	public OrderService(OrderRepository repository, CatalogClient catalog, Outbox outbox,
+			TransactionOperations transactions, @Value("${catalog.time-budget}") Duration catalogTimeBudget) {
 		this.repository = repository;
 		this.catalog = catalog;
-		this.events = events;
+		this.outbox = outbox;
+		this.transactions = transactions;
 		this.catalogTimeBudget = catalogTimeBudget;
 	}
 
@@ -68,14 +73,20 @@ public class OrderService {
 
 		Order order = new Order(idempotencyKey, priceItems(quantities));
 		try {
-			repository.saveAndFlush(order);
+			transactions.executeWithoutResult(status -> {
+				repository.saveAndFlush(order);
+				outbox.publish(Topics.ORDERS, order.getId(), created(order));
+			});
 		}
 		catch (DataIntegrityViolationException ex) {
 			return replay(repository.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> ex), quantities);
 		}
-		events.publishEvent(new OrderCreated(order.getId(), order.getTotal(), order.getItems().stream()
-				.map(item -> new OrderCreated.Item(item.productId(), item.quantity())).toList()));
 		return OrderResponse.from(order);
+	}
+
+	private static OrderCreated created(Order order) {
+		return new OrderCreated(order.getId(), order.getTotal(), order.getItems().stream()
+				.map(item -> new OrderCreated.Item(item.productId(), item.quantity())).toList());
 	}
 
 	private static OrderResponse replay(Order earlier, Map<UUID, Integer> quantities) {
@@ -109,7 +120,7 @@ public class OrderService {
 		Order order = find(id);
 		order.cancel();
 		OrderResponse cancelled = OrderResponse.from(repository.saveAndFlush(order));
-		events.publishEvent(new OrderCancelled(id));
+		outbox.publish(Topics.ORDERS, id, new OrderCancelled(id));
 		return cancelled;
 	}
 

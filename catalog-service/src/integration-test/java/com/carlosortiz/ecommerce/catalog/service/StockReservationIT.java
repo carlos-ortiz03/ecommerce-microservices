@@ -3,6 +3,7 @@ package com.carlosortiz.ecommerce.catalog.service;
 import com.carlosortiz.ecommerce.catalog.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.catalog.model.Product;
 import com.carlosortiz.ecommerce.catalog.repository.ProductRepository;
+import com.carlosortiz.ecommerce.contracts.EventHeaders;
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
 import com.carlosortiz.ecommerce.contracts.PaymentFailed;
@@ -11,6 +12,7 @@ import com.carlosortiz.ecommerce.contracts.StockRejected;
 import com.carlosortiz.ecommerce.contracts.StockReserved;
 import com.carlosortiz.ecommerce.contracts.Topics;
 import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -158,24 +160,44 @@ class StockReservationIT {
 		awaitStock(mug, 5);
 	}
 
+	@Test
+	void repeatedEventIsAnsweredWithTheSameEventId() {
+		OrderCreated order = order(item(productWithStock(5), 2));
+
+		send(Topics.ORDERS, order.orderId(), order);
+		send(Topics.ORDERS, order.orderId(), order);
+
+		List<ConsumerRecord<?, ?>> answers = stockRecordsFor(order.orderId(), 2);
+		assertThat(answers).extracting(StockReservationIT::eventIdOf)
+				.hasSize(2).containsOnly(eventIdOf(answers.getFirst()));
+	}
+
+	private static String eventIdOf(ConsumerRecord<?, ?> event) {
+		return new String(event.headers().lastHeader(EventHeaders.EVENT_ID).value());
+	}
+
 	private void send(String topic, UUID order, Object event) {
 		kafka.send(topic, order.toString(), event).join();
 	}
 
 	private Object stockEventFor(UUID order) {
-		List<Object> events = new ArrayList<>();
+		return stockRecordsFor(order, 1).getFirst().value();
+	}
+
+	private List<ConsumerRecord<?, ?>> stockRecordsFor(UUID order, int count) {
+		List<ConsumerRecord<?, ?>> events = new ArrayList<>();
 		try (Consumer<?, ?> consumer = consumers.createConsumer("test-" + UUID.randomUUID(), null)) {
 			consumer.subscribe(List.of(Topics.STOCK));
 			await().atMost(Duration.ofSeconds(30)).until(() -> {
 				consumer.poll(Duration.ofMillis(200)).forEach(received -> {
 					if (order.toString().equals(received.key())) {
-						events.add(received.value());
+						events.add(received);
 					}
 				});
-				return !events.isEmpty();
+				return events.size() >= count;
 			});
 		}
-		return events.getFirst();
+		return events;
 	}
 
 	private void awaitStock(UUID product, int expected) {

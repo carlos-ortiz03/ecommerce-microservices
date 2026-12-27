@@ -17,6 +17,10 @@
 			<artifactId>event-contracts</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>com.carlosortiz.ecommerce</groupId>
+			<artifactId>messaging</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>

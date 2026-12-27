@@ -6,7 +6,7 @@ Feature: Paying for an order
 
   Scenario Outline: The provider decides whether a payment succeeds
     When stock is reserved for an order of <total>
-    Then the payment result is "<result>"
+    Then the result "<result>" is published once
     And the provider was asked to charge the order 1 time
 
     Examples:
@@ -15,10 +15,10 @@ Feature: Paying for an order
       | 1000.00 | SUCCEEDED |
       | 1000.01 | FAILED    |
 
-  Scenario Outline: A repeated event gives the same answer without charging again
+  Scenario Outline: A repeated event neither charges nor announces the result again
     Given stock is reserved for an order of <total>
     When the same event is delivered again
-    Then the payment result is "<result>"
+    Then the result "<result>" is published once
     And the provider was asked to charge the order 1 time
 
     Examples:
@@ -42,14 +42,14 @@ Feature: Paying for an order
   Scenario: An order cancelled before payment is never charged
     Given the order is cancelled
     When stock is reserved for an order of 50.00
-    Then there is no payment result
+    Then no result is published
     And the payment is stored as "CANCELLED"
     And the provider was asked to charge the order 0 times
 
   Scenario: A charge that was interrupted is finished when the event is delivered again
     Given a payment of 50.00 was started but its result was never saved
     When stock is reserved for an order of 50.00
-    Then the payment result is "SUCCEEDED"
+    Then the result "SUCCEEDED" is published once
 
   Scenario: Cancelling an order whose charge was interrupted refunds it
     Given a payment of 50.00 was started but its result was never saved
@@ -62,3 +62,9 @@ Feature: Paying for an order
     Then a successful payment of 50.00 is published on the payments topic
     When the cancellation arrives on the orders topic
     Then the payment is eventually stored as "REFUNDED"
+
+  Scenario: An unreadable message is set aside and does not block later events
+    When an unreadable message "not json" arrives on the stock topic
+    And a stock reservation for 50.00 arrives on the stock topic
+    Then the payment is eventually stored as "SUCCEEDED"
+    And the message "not json" is moved unchanged to the dead-letter topic

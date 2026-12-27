@@ -1,14 +1,19 @@
 package com.carlosortiz.ecommerce.catalog.service;
 
+import com.carlosortiz.ecommerce.contracts.EventHeaders;
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
 import com.carlosortiz.ecommerce.contracts.PaymentFailed;
 import com.carlosortiz.ecommerce.contracts.StockEvent;
 import com.carlosortiz.ecommerce.contracts.Topics;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 @Component
 @KafkaListener(topics = {Topics.ORDERS, Topics.PAYMENTS})
@@ -44,7 +49,15 @@ public class CheckoutListener {
 
 	// Listeners always wait for the send: a failed send must fail the listener, so the event is retried
 	private void publish(StockEvent event) {
-		kafka.send(Topics.STOCK, event.orderId().toString(), event).join();
+		ProducerRecord<String, Object> message = new ProducerRecord<>(Topics.STOCK, event.orderId().toString(), event);
+		message.headers().add(EventHeaders.EVENT_ID, eventId(event).toString().getBytes(StandardCharsets.UTF_8));
+		kafka.send(message).join();
+	}
+
+	// Derive the ID from the content, never randomly: a repeated OrderCreated publishes its answer again
+	private static UUID eventId(StockEvent event) {
+		String source = event.getClass().getSimpleName() + ":" + event.orderId();
+		return UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8));
 	}
 
 }

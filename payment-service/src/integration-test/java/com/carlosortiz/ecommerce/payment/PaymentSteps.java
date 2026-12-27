@@ -1,7 +1,6 @@
 package com.carlosortiz.ecommerce.payment;
 
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
-import com.carlosortiz.ecommerce.contracts.PaymentEvent;
 import com.carlosortiz.ecommerce.contracts.PaymentFailed;
 import com.carlosortiz.ecommerce.contracts.PaymentSucceeded;
 import com.carlosortiz.ecommerce.contracts.StockReserved;
@@ -13,15 +12,20 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,18 +47,19 @@ public class PaymentSteps {
 
 	private final BigDecimal declineAbove;
 
+	private final JdbcClient jdbc;
+
 	private StockReserved event;
 
-	private Optional<PaymentEvent> result = Optional.empty();
-
 	public PaymentSteps(PaymentService service, PaymentRepository payments, RecordingPaymentProvider provider,
-			KafkaTemplate<String, Object> kafka, ConsumerFactory<?, ?> consumers,
+			KafkaTemplate<String, Object> kafka, ConsumerFactory<?, ?> consumers, JdbcClient jdbc,
 			@Value("${payment.fake-provider.decline-above}") BigDecimal declineAbove) {
 		this.service = service;
 		this.payments = payments;
 		this.provider = provider;
 		this.kafka = kafka;
 		this.consumers = consumers;
+		this.jdbc = jdbc;
 		this.declineAbove = declineAbove;
 	}
 
@@ -66,7 +71,7 @@ public class PaymentSteps {
 	@When("stock is reserved for an order of {bigdecimal}")
 	public void stockIsReserved(BigDecimal total) {
 		event = new StockReserved(orderId, total);
-		result = service.pay(event);
+		service.pay(event);
 	}
 
 	@Given("a payment of {bigdecimal} was started but its result was never saved")
@@ -76,7 +81,7 @@ public class PaymentSteps {
 
 	@When("the same event is delivered again")
 	public void sameEventAgain() {
-		result = service.pay(event);
+		service.pay(event);
 	}
 
 	@When("the order is cancelled")
@@ -84,16 +89,16 @@ public class PaymentSteps {
 		service.cancel(orderId);
 	}
 
-	@Then("the payment result is {string}")
-	public void paymentResultIs(String expected) {
-		assertThat(result).containsInstanceOf(
+	@Then("the result {string} is published once")
+	public void resultIsPublishedOnce(String expected) {
+		assertThat(publishedResults()).singleElement().isInstanceOf(
 				expected.equals("SUCCEEDED") ? PaymentSucceeded.class : PaymentFailed.class);
 		paymentIsStoredAs(expected);
 	}
 
-	@Then("there is no payment result")
-	public void noPaymentResult() {
-		assertThat(result).isEmpty();
+	@Then("no result is published")
+	public void noResultIsPublished() {
+		assertThat(publishedResults()).isEmpty();
 	}
 
 	@Then("the payment is stored as {string}")
@@ -134,19 +139,48 @@ public class PaymentSteps {
 
 	@Then("a successful payment of {bigdecimal} is published on the payments topic")
 	public void successfulPaymentIsPublished(BigDecimal amount) {
-		List<Object> events = new ArrayList<>();
-		try (Consumer<?, ?> consumer = consumers.createConsumer("test-" + UUID.randomUUID(), null)) {
-			consumer.subscribe(List.of(Topics.PAYMENTS));
+		paymentIsEventuallyStoredAs("SUCCEEDED");
+		assertThat(publishedResults()).containsExactly(new PaymentSucceeded(orderId, amount));
+	}
+
+	@When("an unreadable message {string} arrives on the stock topic")
+	public void unreadableMessageArrives(String message) {
+		kafka.send(Topics.STOCK, orderId.toString(), message.getBytes(StandardCharsets.UTF_8)).join();
+	}
+
+	@Then("the message {string} is moved unchanged to the dead-letter topic")
+	public void messageIsDeadLettered(String message) {
+		ConsumerFactory<String, String> asText = new DefaultKafkaConsumerFactory<>(
+				consumers.getConfigurationProperties(), new StringDeserializer(), new StringDeserializer());
+		await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(
+				valuesFor(asText, Topics.deadLetter(Topics.STOCK, "payment-service"))).containsExactly(message));
+	}
+
+	private List<Object> publishedResults() {
+		await().atMost(Duration.ofSeconds(30)).until(() -> jdbc
+				.sql("SELECT count(*) FROM outbox_events WHERE record_key = :key").param("key", orderId.toString())
+				.query(Long.class).single() == 0);
+		return valuesFor(consumers, Topics.PAYMENTS);
+	}
+
+	private List<Object> valuesFor(ConsumerFactory<?, ?> factory, String topic) {
+		List<Object> values = new ArrayList<>();
+		try (Consumer<?, ?> consumer = factory.createConsumer("test-" + UUID.randomUUID(), null)) {
+			List<TopicPartition> partitions = consumer.partitionsFor(topic).stream()
+					.map(partition -> new TopicPartition(topic, partition.partition())).toList();
+			consumer.assign(partitions);
+			consumer.seekToBeginning(partitions);
+			Map<TopicPartition, Long> ends = consumer.endOffsets(partitions);
 			await().atMost(Duration.ofSeconds(30)).until(() -> {
 				consumer.poll(Duration.ofMillis(200)).forEach(received -> {
 					if (orderId.toString().equals(received.key())) {
-						events.add(received.value());
+						values.add(received.value());
 					}
 				});
-				return !events.isEmpty();
+				return ends.entrySet().stream().allMatch(end -> consumer.position(end.getKey()) >= end.getValue());
 			});
 		}
-		assertThat(events).containsExactly(new PaymentSucceeded(orderId, amount));
+		return values;
 	}
 
 }

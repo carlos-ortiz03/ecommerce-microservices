@@ -18,9 +18,12 @@ E-commerce backend built as Spring Boot microservices.
 | payment-service | 8083 | payments (fake provider first) |
 | notification-service | 8084 | emails/logs triggered by events |
 
+Shared libraries: `event-contracts` (topics and event payloads) and `messaging` (retries, dead-letter topics, outbox).
+
 ## Rules
 - Services never share a database or read another service's tables. They talk over REST or Kafka.
 - Keep scope small. No Kubernetes, no WebFlux, no native builds, no services beyond these five.
+- order-service and payment-service publish events only through the `Outbox`, in the transaction that saves the change.
 - Flyway owns the schema (`ddl-auto=validate`). Never edit an applied migration; add a new one.
 - API errors are RFC 7807 ProblemDetails. Client mistakes return 4xx, never 500.
 - No explanatory comments. Comment only to state a pattern future code must follow, phrased as a rule.

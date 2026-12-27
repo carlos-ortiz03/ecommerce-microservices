@@ -14,16 +14,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Starts the whole app on a random port against a real Postgres (Testcontainers),
- * then calls the API over HTTP exactly like a client would.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ProductResourceIT {
@@ -41,7 +38,6 @@ class ProductResourceIT {
 	void setUp() {
 		client = RestClient.builder()
 				.baseUrl("http://localhost:" + port + "/api/products")
-				// Return 4xx/5xx responses to the test instead of throwing, so we can assert on them
 				.defaultStatusHandler(status -> true, (request, response) -> {
 				})
 				.build();
@@ -56,7 +52,7 @@ class ProductResourceIT {
 		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		ProductResponse body = created.getBody();
 		assertThat(body.id()).isNotNull();
-		assertThat(created.getHeaders().getLocation()).hasPath("/api/products/" + body.id());
+		assertThat(created.getHeaders().getLocation()).isEqualTo(URI.create("/api/products/" + body.id()));
 
 		ResponseEntity<ProductResponse> fetched = client.get().uri("/{id}", body.id())
 				.retrieve().toEntity(ProductResponse.class);
@@ -88,10 +84,8 @@ class ProductResourceIT {
 	@Test
 	void updateBasedOnAStaleVersionIsRejected() {
 		ProductResponse original = create(uniqueSku(), "10.00", 5).getBody();
-		// First client updates successfully, which bumps the version
 		update(original.id(), 4, original.version());
 
-		// Second client still holds the original version, so its write would overwrite the first one
 		ResponseEntity<Map<String, Object>> stale = update(original.id(), 1, original.version());
 
 		assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -101,7 +95,6 @@ class ProductResourceIT {
 
 	@Test
 	void priceIsAlwaysReturnedWithTwoDecimals() {
-		// Read the raw JSON: parsing into a Map would turn 5.00 into the double 5.0
 		ResponseEntity<String> created = client.post()
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(Map.of("sku", uniqueSku(), "name", "Whole price", "price", 5, "stock", 1))
@@ -219,7 +212,6 @@ class ProductResourceIT {
 				.retrieve().toEntity(ProductResponse.class);
 	}
 
-	// Tests share one database, so each test uses its own SKU to stay independent
 	private static String uniqueSku() {
 		return "TEST-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 	}

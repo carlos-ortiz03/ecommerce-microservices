@@ -37,7 +37,7 @@ public class ProductResource {
 
 	// PagedModel gives a stable JSON shape for pages (content + page metadata)
 	@GetMapping
-	public PagedModel<ProductResponse> list(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
+	public PagedModel<ProductResponse> list(@PageableDefault(size = 20, sort = {"name", "id"}) Pageable pageable) {
 		return new PagedModel<>(service.list(pageable));
 	}
 

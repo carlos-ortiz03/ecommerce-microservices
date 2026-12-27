@@ -3,7 +3,9 @@ package com.carlosortiz.ecommerce.catalog.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -27,6 +30,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+	// Postgres SQLSTATE for unique_violation
+	private static final String UNIQUE_VIOLATION = "23505";
+
 	@ExceptionHandler(ProductNotFoundException.class)
 	ProblemDetail handleNotFound(ProductNotFoundException ex) {
 		return problem(HttpStatus.NOT_FOUND, ex.getMessage());
@@ -37,11 +43,33 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.CONFLICT, ex.getMessage());
 	}
 
-	// Two requests passed the duplicate check at the same time; the UNIQUE constraint caught the second
+	@ExceptionHandler(StaleProductVersionException.class)
+	ProblemDetail handleStaleVersion(StaleProductVersionException ex) {
+		return problem(HttpStatus.CONFLICT, ex.getMessage());
+	}
+
+	// Unknown sort field, e.g. ?sort=nope
+	@ExceptionHandler(PropertyReferenceException.class)
+	ProblemDetail handleBadSort(PropertyReferenceException ex) {
+		return problem(HttpStatus.BAD_REQUEST, "Cannot sort by '" + ex.getPropertyName() + "'");
+	}
+
+	// Paging values Spring Data can't turn into a query, e.g. a page number so large the offset overflows
+	@ExceptionHandler(InvalidDataAccessApiUsageException.class)
+	ProblemDetail handleBadPaging(InvalidDataAccessApiUsageException ex) {
+		log.warn("Rejected query parameters", ex);
+		return problem(HttpStatus.BAD_REQUEST, "Invalid paging or sorting parameters");
+	}
+
+	// A UNIQUE violation means two requests passed the duplicate check at the same time (409).
+	// Any other constraint failure is bad input that validation didn't catch (400).
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail handleConstraintViolation(DataIntegrityViolationException ex) {
 		log.warn("Database constraint violated", ex);
-		return problem(HttpStatus.CONFLICT, "The request conflicts with existing data");
+		if (UNIQUE_VIOLATION.equals(sqlState(ex))) {
+			return problem(HttpStatus.CONFLICT, "The request conflicts with existing data");
+		}
+		return problem(HttpStatus.BAD_REQUEST, "The request contains data the database rejected");
 	}
 
 	// Someone else changed the same product between our read and our write (@Version mismatch)
@@ -68,6 +96,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = problem(HttpStatus.BAD_REQUEST, "Validation failed");
 		body.setProperty("errors", errors);
 		return ResponseEntity.badRequest().headers(headers).body(body);
+	}
+
+	private static String sqlState(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+			if (cause instanceof SQLException sql) {
+				return sql.getSQLState();
+			}
+		}
+		return null;
 	}
 
 	private static ProblemDetail problem(HttpStatus status, String detail) {

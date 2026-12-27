@@ -11,12 +11,13 @@ public record ProductResponse(
 		String description,
 		BigDecimal price,
 		int stock,
+		long version,
 		Instant createdAt,
 		Instant updatedAt) {
 
 	public static ProductResponse from(Product product) {
 		return new ProductResponse(product.getId(), product.getSku(), product.getName(),
-				product.getDescription(), product.getPrice(), product.getStock(),
+				product.getDescription(), product.getPrice(), product.getStock(), product.getVersion(),
 				product.getCreatedAt(), product.getUpdatedAt());
 	}
 

@@ -58,7 +58,8 @@ public class Product {
 	public void update(String name, String description, BigDecimal price, int stock) {
 		this.name = name;
 		this.description = description;
-		this.price = price;
+		// Always 2 decimals, so responses show 5.00 rather than 5 (validation already limits input to 2)
+		this.price = price.setScale(2);
 		this.stock = stock;
 	}
 

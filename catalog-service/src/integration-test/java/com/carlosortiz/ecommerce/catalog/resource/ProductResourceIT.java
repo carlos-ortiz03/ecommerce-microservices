@@ -73,7 +73,7 @@ class ProductResourceIT {
 
 		ResponseEntity<ProductResponse> updated = client.put().uri("/{id}", original.id())
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("name", "Renamed", "price", new BigDecimal("12.50"), "stock", 3))
+				.body(Map.of("name", "Renamed", "price", new BigDecimal("12.50"), "stock", 3, "version", original.version()))
 				.retrieve().toEntity(ProductResponse.class);
 
 		assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -82,6 +82,33 @@ class ProductResourceIT {
 		assertThat(updated.getBody().stock()).isEqualTo(3);
 		assertThat(updated.getBody().sku()).isEqualTo(original.sku());
 		assertThat(updated.getBody().updatedAt()).isAfter(original.updatedAt());
+		assertThat(updated.getBody().version()).isEqualTo(original.version() + 1);
+	}
+
+	@Test
+	void updateBasedOnAStaleVersionIsRejected() {
+		ProductResponse original = create(uniqueSku(), "10.00", 5).getBody();
+		// First client updates successfully, which bumps the version
+		update(original.id(), 4, original.version());
+
+		// Second client still holds the original version, so its write would overwrite the first one
+		ResponseEntity<Map<String, Object>> stale = update(original.id(), 1, original.version());
+
+		assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		ProductResponse current = client.get().uri("/{id}", original.id()).retrieve().body(ProductResponse.class);
+		assertThat(current.stock()).isEqualTo(4);
+	}
+
+	@Test
+	void priceIsAlwaysReturnedWithTwoDecimals() {
+		// Read the raw JSON: parsing into a Map would turn 5.00 into the double 5.0
+		ResponseEntity<String> created = client.post()
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sku", uniqueSku(), "name", "Whole price", "price", 5, "stock", 1))
+				.retrieve().toEntity(String.class);
+
+		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		assertThat(created.getBody()).contains("\"price\":5.00");
 	}
 
 	@Test
@@ -138,6 +165,51 @@ class ProductResourceIT {
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 		Map<String, String> errors = (Map<String, String>) response.getBody().get("errors");
 		assertThat(errors).containsOnlyKeys("sku", "price", "stock");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void malformedFieldValuesAreRejected() {
+		ResponseEntity<Map<String, Object>> lowercaseSku = client.post()
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sku", "mug-wht", "name", "Mug", "price", BigDecimal.ONE, "stock", 1))
+				.retrieve().toEntity(JSON_OBJECT);
+		assertThat(lowercaseSku.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat((Map<String, String>) lowercaseSku.getBody().get("errors")).containsKey("sku");
+
+		ResponseEntity<Map<String, Object>> fractionalStock = client.post()
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sku", uniqueSku(), "name", "Mug", "price", BigDecimal.ONE, "stock", 2.9))
+				.retrieve().toEntity(JSON_OBJECT);
+		assertThat(fractionalStock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+		ResponseEntity<Map<String, Object>> missingStock = client.post()
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sku", uniqueSku(), "name", "Mug", "price", BigDecimal.ONE))
+				.retrieve().toEntity(JSON_OBJECT);
+		assertThat(missingStock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat((Map<String, String>) missingStock.getBody().get("errors")).containsKey("stock");
+
+		ResponseEntity<Map<String, Object>> nulInName = client.post()
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sku", uniqueSku(), "name", "Bad\u0000Name", "price", BigDecimal.ONE, "stock", 1))
+				.retrieve().toEntity(JSON_OBJECT);
+		assertThat(nulInName.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void badPagingParametersReturn400NotServerError() {
+		assertThat(client.get().uri("?sort=nope").retrieve().toEntity(JSON_OBJECT).getStatusCode())
+				.isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(client.get().uri("?page=2000000000&size=2000").retrieve().toEntity(JSON_OBJECT).getStatusCode())
+				.isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	private ResponseEntity<Map<String, Object>> update(UUID id, int stock, long version) {
+		return client.put().uri("/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("name", "Updated", "price", BigDecimal.TEN, "stock", stock, "version", version))
+				.retrieve().toEntity(JSON_OBJECT);
 	}
 
 	private ResponseEntity<ProductResponse> create(String sku, String price, int stock) {

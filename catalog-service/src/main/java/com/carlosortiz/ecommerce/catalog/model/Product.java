@@ -16,7 +16,6 @@ import java.util.UUID;
 @Table(name = "products")
 public class Product {
 
-	// Assigned in Java rather than by the database, so the id is known before the insert
 	@Id
 	private UUID id;
 
@@ -35,7 +34,6 @@ public class Product {
 	@Column(nullable = false)
 	private int stock;
 
-	// Optimistic locking: concurrent updates to the same row fail instead of overwriting each other
 	@Version
 	private long version;
 
@@ -46,7 +44,6 @@ public class Product {
 	private Instant updatedAt;
 
 	protected Product() {
-		// required by JPA
 	}
 
 	public Product(String sku, String name, String description, BigDecimal price, int stock) {
@@ -58,7 +55,6 @@ public class Product {
 	public void update(String name, String description, BigDecimal price, int stock) {
 		this.name = name;
 		this.description = description;
-		// Always 2 decimals, so responses show 5.00 rather than 5 (validation already limits input to 2)
 		this.price = price.setScale(2);
 		this.stock = stock;
 	}

@@ -21,16 +21,11 @@ import java.sql.SQLException;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Turns exceptions into RFC 7807 ProblemDetail responses (application/problem+json).
- * The parent class already covers Spring's own errors, such as malformed JSON or unknown routes.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-	// Postgres SQLSTATE for unique_violation
 	private static final String UNIQUE_VIOLATION = "23505";
 
 	@ExceptionHandler(ProductNotFoundException.class)
@@ -48,21 +43,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.CONFLICT, ex.getMessage());
 	}
 
-	// Unknown sort field, e.g. ?sort=nope
 	@ExceptionHandler(PropertyReferenceException.class)
 	ProblemDetail handleBadSort(PropertyReferenceException ex) {
 		return problem(HttpStatus.BAD_REQUEST, "Cannot sort by '" + ex.getPropertyName() + "'");
 	}
 
-	// Paging values Spring Data can't turn into a query, e.g. a page number so large the offset overflows
 	@ExceptionHandler(InvalidDataAccessApiUsageException.class)
 	ProblemDetail handleBadPaging(InvalidDataAccessApiUsageException ex) {
 		log.warn("Rejected query parameters", ex);
 		return problem(HttpStatus.BAD_REQUEST, "Invalid paging or sorting parameters");
 	}
 
-	// A UNIQUE violation means two requests passed the duplicate check at the same time (409).
-	// Any other constraint failure is bad input that validation didn't catch (400).
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail handleConstraintViolation(DataIntegrityViolationException ex) {
 		log.warn("Database constraint violated", ex);
@@ -72,20 +63,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.BAD_REQUEST, "The request contains data the database rejected");
 	}
 
-	// Someone else changed the same product between our read and our write (@Version mismatch)
 	@ExceptionHandler(OptimisticLockingFailureException.class)
 	ProblemDetail handleOptimisticLock(OptimisticLockingFailureException ex) {
 		return problem(HttpStatus.CONFLICT, "The product was modified concurrently; reload and retry");
 	}
 
-	// Anything unexpected: log the details, but don't leak stack traces or SQL to the client
+	// Unexpected errors: log the details, never return them to the client
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception ex) {
 		log.error("Unhandled exception", ex);
 		return problem(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 	}
 
-	// Adds a field -> message map so clients know exactly which inputs were rejected
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {

@@ -11,7 +11,6 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 public record CreateProductRequest(
-		// Uppercase letters, digits and dashes only, so "mug-wht" and "MUG-WHT" can't both exist
 		@NotBlank @Size(max = 64) @Pattern(regexp = "[A-Z0-9]+(-[A-Z0-9]+)*",
 				message = "must be uppercase letters and digits, separated by single dashes") String sku,
 		@NotBlank @Size(max = 255) String name,

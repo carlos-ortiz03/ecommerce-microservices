@@ -23,6 +23,7 @@ E-commerce backend built as Spring Boot microservices.
 - Keep scope small. No Kubernetes, no WebFlux, no native builds, no services beyond these five.
 - Flyway owns the schema (`ddl-auto=validate`). Never edit an applied migration; add a new one.
 - API errors are RFC 7807 ProblemDetails. Client mistakes return 4xx, never 500.
+- No explanatory comments. Comment only to state a pattern future code must follow, phrased as a rule.
 - Report only results that were actually measured. Never invent numbers.
 
 ## Package layout (every service, under `com.carlosortiz.ecommerce.<service>`)
@@ -37,4 +38,4 @@ E-commerce backend built as Spring Boot microservices.
 - Integration tests: `src/integration-test/java`, named `*IT`, run by Failsafe (`./mvnw verify`). Real infra via Testcontainers.
 - Each service uses a different, deliberately chosen test approach:
   catalog = JUnit + RestClient, order = REST Assured + Mockito, payment = Cucumber,
-  notification = Testcontainers Kafka + Awaitility. Don't standardize them.
+  notification = Testcontainers Kafka + Awaitility, gateway = WireMock routing tests. Don't standardize them.

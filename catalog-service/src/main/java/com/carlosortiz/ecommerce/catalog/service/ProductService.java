@@ -35,7 +35,6 @@ public class ProductService {
 
 	@Transactional
 	public ProductResponse create(CreateProductRequest request) {
-		// Fast, friendly check; the UNIQUE constraint still guards against two requests racing
 		if (repository.existsBySku(request.sku())) {
 			throw new DuplicateSkuException(request.sku());
 		}
@@ -47,12 +46,10 @@ public class ProductService {
 	@Transactional
 	public ProductResponse update(UUID id, UpdateProductRequest request) {
 		Product product = find(id);
-		// @Version alone only catches overlapping transactions; this catches a client editing stale data
 		if (product.getVersion() != request.version()) {
 			throw new StaleProductVersionException(id, request.version(), product.getVersion());
 		}
 		product.update(request.name(), request.description(), request.price(), request.stock());
-		// flush now so updatedAt in the response reflects the @PreUpdate callback
 		return ProductResponse.from(repository.saveAndFlush(product));
 	}
 

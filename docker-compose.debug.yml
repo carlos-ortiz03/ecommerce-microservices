@@ -1,0 +1,25 @@
+# Debugging only: docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+# Attach the IDE to localhost on the port listed for each service. Never use this file on a server: a debug port runs any code.
+x-debug: &debug
+  JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+  SPRING_HTTP_CLIENTS_READ_TIMEOUT: 30m
+  SPRING_KAFKA_CONSUMER_MAXPOLLINTERVAL: 30m
+
+services:
+  gateway:
+    environment: *debug
+    ports: ["127.0.0.1:5005:5005"]
+  catalog-service:
+    environment: *debug
+    ports: ["127.0.0.1:5006:5005"]
+  order-service:
+    environment:
+      <<: *debug
+      CATALOG_TIME_BUDGET: 30m
+    ports: ["127.0.0.1:5007:5005"]
+  payment-service:
+    environment: *debug
+    ports: ["127.0.0.1:5008:5005"]
+  notification-service:
+    environment: *debug
+    ports: ["127.0.0.1:5009:5005"]

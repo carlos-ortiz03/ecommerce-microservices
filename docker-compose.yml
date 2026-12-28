@@ -1,6 +1,100 @@
-# Local infrastructure. One Postgres container holds a separate database per service; Kafka carries events between services.
-# Jaeger, Prometheus and Grafana collect and show the services' traces and metrics.
+# The whole system: `docker compose up --build`. Only the gateway takes API requests from outside.
+# To run a service from the IDE instead, start only what it needs, e.g. `docker compose up -d postgres kafka jaeger`.
+# Metrics, logs and alerts only cover services that run in Compose.
+# Keep this name in step with the filter in docker/alloy/config.alloy
+name: ecommerce-microservices
+
+x-service: &service
+  # Always set a memory limit: without one the JVM sizes its heap from the whole machine
+  mem_limit: 512m
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+
+x-service-environment: &service-environment
+  SPRING_DATASOURCE_USERNAME: ecommerce
+  SPRING_DATASOURCE_PASSWORD: ecommerce # local development only
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: &traces http://jaeger:4318/v1/traces
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 5
+  start_period: 60s
+
 services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: ecommerce-gateway
+    mem_limit: 512m
+    environment:
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: *traces
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+
+  catalog-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: catalog-service/Dockerfile
+    container_name: ecommerce-catalog
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/catalog
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+
+  order-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    container_name: ecommerce-order
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders
+      CATALOG_BASE_URL: http://catalog-service:8081
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
+
+  payment-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    container_name: ecommerce-payment
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payments
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8083/actuator/health"]
+
+  notification-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: ecommerce-notification
+    environment:
+      <<: *service-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notifications
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8084/actuator/health"]
+
   postgres:
     image: postgres:18-alpine
     container_name: ecommerce-postgres
@@ -14,7 +108,8 @@ services:
       - postgres-data:/var/lib/postgresql
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ecommerce -d catalog"]
+      # Always check over TCP: during first-time setup Postgres answers on its socket before every database exists
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ecommerce -d catalog"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -25,9 +120,11 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:19092,HOST://:9092,CONTROLLER://:9093
+      # Containers must use INTERNAL and programs on this machine HOST: Kafka sends clients on to the address advertised here
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -61,14 +158,32 @@ services:
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
-    extra_hosts:
-      - "host.docker.internal:host-gateway" # the services run on the host, not in Compose
+
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: ecommerce-loki
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./docker/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: ecommerce-alloy
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Never publish Alloy's port: whoever controls this socket controls Docker
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
 
   grafana:
     image: grafana/grafana:13.4.1
     container_name: ecommerce-grafana
     environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true" # local development only: dashboards open without a login
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # local development only: opens without a login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor # local development only: lets anyone search logs in Explore
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_USERS_DEFAULT_THEME: dark
     ports:
       - "127.0.0.1:3000:3000"
@@ -80,3 +195,5 @@ volumes:
   postgres-data:
   kafka-data:
   prometheus-data:
+  loki-data:
+  alloy-data:

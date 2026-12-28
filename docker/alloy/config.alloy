@@ -1,0 +1,51 @@
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=ecommerce-microservices"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.services.receiver]
+}
+
+loki.process "services" {
+  forward_to = [loki.write.loki.receiver]
+
+  stage.json {
+    expressions = {
+      level          = "log.level",
+      trace_id       = "traceId",
+      correlation_id = "\"correlation-id\"",
+    }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  // Never make trace_id or correlation_id a label: each new value would start a new stream in Loki
+  stage.structured_metadata {
+    values = { trace_id = "", correlation_id = "" }
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

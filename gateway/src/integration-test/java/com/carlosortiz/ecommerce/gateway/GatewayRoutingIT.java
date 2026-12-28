@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
@@ -15,14 +16,21 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTracing
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "management.tracing.export.otlp.enabled=false")
 class GatewayRoutingIT {
 
 	// Fake services speak HTTP/1.1 only, like the real ones; WireMock's HTTP/2 upgrade breaks POST bodies
@@ -95,6 +103,50 @@ class GatewayRoutingIT {
 			ResponseEntity<String> response = fetch(path);
 			assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 			assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+		}
+	}
+
+	@Test
+	void validCorrelationIdIsKeptAndPassedOnWithTheTrace() {
+		catalog.stubFor(get("/api/products/kept").willReturn(ok()));
+
+		ResponseEntity<String> response = client.get().uri("/api/products/kept")
+				.header("correlation-id", "checkout-42").retrieve().toEntity(String.class);
+
+		assertThat(response.getHeaders().get("correlation-id")).containsExactly("checkout-42");
+		catalog.verify(getRequestedFor(urlEqualTo("/api/products/kept"))
+				.withHeader("correlation-id", equalTo("checkout-42"))
+				.withHeader("traceparent", matching("00-[0-9a-f]{32}-[0-9a-f]{16}-0[13]")));
+	}
+
+	@Test
+	void clientCannotChooseTheTraceOrTurnItOff() {
+		catalog.stubFor(get("/api/products/traced").willReturn(ok()));
+		String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+		client.get().uri("/api/products/traced")
+				.header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-00")
+				.header("b3", traceId + "-00f067aa0ba902b7-0").retrieve().toBodilessEntity();
+
+		catalog.verify(getRequestedFor(urlEqualTo("/api/products/traced"))
+				.withoutHeader("b3")
+				.withHeader("traceparent", notContaining(traceId).and(matching(".*-0[13]"))));
+	}
+
+	@Test
+	void missingOrInvalidCorrelationIdIsReplaced() {
+		catalog.stubFor(get("/api/products/new").willReturn(ok()));
+
+		for (String given : new String[] {"", "has spaces", "x".repeat(65)}) {
+			ResponseEntity<String> response = client.get().uri("/api/products/new")
+					.header("correlation-id", given)
+					.header("baggage", "correlation-id=smuggled,other=value").retrieve().toEntity(String.class);
+
+			String id = response.getHeaders().getFirst("correlation-id");
+			assertThat(id).hasSize(36).isNotEqualTo(given);
+			catalog.verify(getRequestedFor(urlEqualTo("/api/products/new"))
+					.withHeader("correlation-id", equalTo(id))
+					.withHeader("baggage", notContaining("smuggled").and(notContaining("other"))));
 		}
 	}
 

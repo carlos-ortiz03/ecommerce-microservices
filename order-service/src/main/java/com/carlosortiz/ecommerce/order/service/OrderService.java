@@ -81,6 +81,7 @@ public class OrderService {
 		catch (DataIntegrityViolationException ex) {
 			return replay(repository.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> ex), quantities);
 		}
+		log.info("Order {} placed", order.getId());
 		return OrderResponse.from(order);
 	}
 
@@ -129,6 +130,7 @@ public class OrderService {
 		Order order = find(id);
 		if (isStillPending(order, OrderStatus.PAID)) {
 			order.markPaid();
+			log.info("Order {} paid", id);
 		}
 	}
 

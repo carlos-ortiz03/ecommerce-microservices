@@ -9,6 +9,8 @@ import com.carlosortiz.ecommerce.contracts.OrderCreated;
 import com.carlosortiz.ecommerce.contracts.StockEvent;
 import com.carlosortiz.ecommerce.contracts.StockRejected;
 import com.carlosortiz.ecommerce.contracts.StockReserved;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class StockService {
+
+	private static final Logger log = LoggerFactory.getLogger(StockService.class);
 
 	private final ProductRepository products;
 
@@ -35,6 +39,7 @@ public class StockService {
 	public Optional<StockEvent> reserve(OrderCreated order) {
 		StockReservation reservation = reservations.findById(order.orderId())
 				.orElseGet(() -> reservations.save(decide(order)));
+		log.info("Stock for order {}: {}", order.orderId(), reservation.getStatus());
 		return switch (reservation.getStatus()) {
 			case RESERVED -> Optional.of(new StockReserved(order.orderId(), order.total()));
 			case REJECTED -> Optional.of(new StockRejected(order.orderId(), "Not enough stock"));

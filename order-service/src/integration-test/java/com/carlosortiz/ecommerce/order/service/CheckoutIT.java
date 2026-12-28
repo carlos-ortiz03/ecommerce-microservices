@@ -15,6 +15,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -26,6 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.kafka.KafkaContainer;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,8 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 @Import(TestcontainersConfiguration.class)
+@AutoConfigureTracing
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = "messaging.retry.initial-interval=10ms")
+		properties = {"messaging.retry.initial-interval=10ms", "management.tracing.export.otlp.enabled=false"})
 class CheckoutIT {
 
 	@RegisterExtension
@@ -142,6 +145,25 @@ class CheckoutIT {
 	}
 
 	@Test
+	void publishedEventContinuesTheTraceOfTheRequest() {
+		UUID product = productInCatalog();
+		String traceId = UUID.randomUUID().toString().replace("-", "");
+		UUID order = UUID.fromString(given().port(port).contentType(ContentType.JSON)
+				.header("Idempotency-Key", UUID.randomUUID().toString())
+				.header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01")
+				.header("correlation-id", "checkout-42")
+				.body(Map.of("items", List.of(Map.of("productId", product, "quantity", 2))))
+				.post("/api/orders").then().statusCode(201).extract().path("id"));
+
+		ConsumerRecord<?, ?> published = recordsUntil(Topics.ORDERS, order,
+				new OrderCreated(order, new BigDecimal("20.00"), List.of(new OrderCreated.Item(product, 2))))
+				.getFirst();
+
+		assertThat(header(published, "traceparent")).startsWith("00-" + traceId + "-").endsWith("-01");
+		assertThat(header(published, "correlation-id")).isEqualTo("checkout-42");
+	}
+
+	@Test
 	void eventThatKeepsFailingIsMovedToTheDeadLetterTopic() {
 		UUID unknownOrder = UUID.randomUUID();
 		PaymentSucceeded failing = new PaymentSucceeded(unknownOrder, new BigDecimal("20.00"));
@@ -149,6 +171,10 @@ class CheckoutIT {
 
 		assertThat(eventsUntil(Topics.deadLetter(Topics.PAYMENTS, "order-service"), unknownOrder, failing))
 				.containsExactly(failing);
+	}
+
+	private static String header(ConsumerRecord<?, ?> message, String name) {
+		return new String(message.headers().lastHeader(name).value(), StandardCharsets.UTF_8);
 	}
 
 	private UUID checkout(String key, UUID product) {

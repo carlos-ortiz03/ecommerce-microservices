@@ -9,6 +9,8 @@ import com.carlosortiz.ecommerce.messaging.Outbox;
 import com.carlosortiz.ecommerce.payment.model.Payment;
 import com.carlosortiz.ecommerce.payment.model.PaymentStatus;
 import com.carlosortiz.ecommerce.payment.repository.PaymentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -17,6 +19,8 @@ import java.util.UUID;
 // Never call the provider inside a transaction: it holds a database connection while waiting
 @Service
 public class PaymentService {
+
+	private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
 	private final PaymentRepository payments;
 
@@ -46,6 +50,7 @@ public class PaymentService {
 			payments.saveAndFlush(payment);
 			outbox.publish(Topics.PAYMENTS, payment.getOrderId(), resultOf(payment));
 		});
+		log.info("Payment for order {}: {}", payment.getOrderId(), payment.getStatus());
 	}
 
 	private static PaymentEvent resultOf(Payment payment) {

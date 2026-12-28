@@ -1,5 +1,7 @@
 package com.carlosortiz.ecommerce.messaging;
 
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,13 +15,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class OutboxConfiguration {
 
 	@Bean
-	Outbox outbox(JdbcClient jdbc, JsonMapper json) {
-		return new Outbox(jdbc, json);
+	Outbox outbox(JdbcClient jdbc, JsonMapper json, Tracer tracer, Propagator propagator) {
+		return new Outbox(jdbc, json, tracer, propagator);
 	}
 
 	@Bean
-	OutboxRelay outboxRelay(JdbcClient jdbc, KafkaTemplate<String, Object> kafka) {
-		return new OutboxRelay(jdbc, kafka);
+	OutboxRelay outboxRelay(JdbcClient jdbc, KafkaTemplate<String, Object> kafka, JsonMapper json, Tracer tracer,
+			Propagator propagator) {
+		return new OutboxRelay(jdbc, kafka, json, tracer, propagator);
 	}
 
 }

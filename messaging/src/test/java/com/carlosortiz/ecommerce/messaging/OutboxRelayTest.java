@@ -1,6 +1,8 @@
 package com.carlosortiz.ecommerce.messaging;
 
 import com.carlosortiz.ecommerce.messaging.OutboxRelay.PendingEvent;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -38,14 +42,14 @@ class OutboxRelayTest {
 				.thenReturn(CompletableFuture.completedFuture(null))
 				.thenReturn(CompletableFuture.failedFuture(new KafkaException("Broker is down")));
 
-		new OutboxRelay(jdbc, kafka).publishPending();
+		new OutboxRelay(jdbc, kafka, new JsonMapper(), Tracer.NOOP, Propagator.NOOP).publishPending();
 
 		verify(kafka, times(2)).send(ArgumentMatchers.<ProducerRecord<String, Object>>any());
 		verify(jdbc, times(1)).sql(contains("DELETE"));
 	}
 
 	private static PendingEvent event() {
-		return new PendingEvent(UUID.randomUUID(), "orders", "key", "type", "{}");
+		return new PendingEvent(UUID.randomUUID(), "orders", "key", "type", "{}", null);
 	}
 
 }

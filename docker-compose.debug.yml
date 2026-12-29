@@ -23,3 +23,6 @@ services:
   notification-service:
     environment: *debug
     ports: ["127.0.0.1:5009:5005"]
+  auth-service:
+    environment: *debug
+    ports: ["127.0.0.1:5010:5005"]

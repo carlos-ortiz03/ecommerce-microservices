@@ -8,6 +8,14 @@ spring:
       connect-timeout: 1s
       # Keep this longer than the slowest whole request a service allows, so its own errors reach the client
       read-timeout: 10s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keys come straight from auth-service; the issuer is the public address written inside the tokens
+          jwk-set-uri: ${AUTH_SERVICE_URL:http://localhost:8085}/oauth2/jwks
+          issuer-uri: ${AUTH_ISSUER:http://localhost:8080}
+          audiences: ecommerce-api
   cloud:
     gateway:
       server:
@@ -24,7 +32,15 @@ spring:
             - id: auth-service
               uri: ${AUTH_SERVICE_URL:http://localhost:8085}
               predicates:
-                - Path=/api/users/**
+                - Path=/api/users/**,/login,/oauth2/**,/.well-known/**,/userinfo,/connect/**
+              filters:
+                # Keep this: auth-service builds its redirects from the address the browser used
+                - PreserveHostHeader
 
 server:
   port: 8080
+
+rate-limit:
+  requests-per-minute: 100
+  # Logging in and signing up, per IP address
+  credential-attempts-per-minute: 10

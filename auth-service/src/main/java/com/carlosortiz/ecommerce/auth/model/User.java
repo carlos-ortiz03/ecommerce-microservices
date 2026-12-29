@@ -9,6 +9,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
@@ -39,6 +40,10 @@ public class User {
 		this.email = email;
 		this.passwordHash = passwordHash;
 		this.role = role;
+	}
+
+	public static String normalizeEmail(String email) {
+		return email.strip().toLowerCase(Locale.ROOT);
 	}
 
 	@PrePersist

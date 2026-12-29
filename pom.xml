@@ -25,6 +25,7 @@
 		<rest-assured.version>7.0.1</rest-assured.version>
 		<cucumber.version>8.1.0</cucumber.version>
 		<wiremock.version>3.13.3</wiremock.version>
+		<bucket4j.version>8.24.0</bucket4j.version>
 	</properties>
 
 	<modules>
@@ -84,6 +85,11 @@
 				<groupId>io.rest-assured</groupId>
 				<artifactId>json-path-gpath</artifactId>
 				<version>${rest-assured.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.bucket4j</groupId>
+				<artifactId>bucket4j_jdk17-core</artifactId>
+				<version>${bucket4j.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.wiremock</groupId>

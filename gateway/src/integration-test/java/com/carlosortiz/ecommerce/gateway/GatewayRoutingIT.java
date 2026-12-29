@@ -24,6 +24,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,6 +62,7 @@ class GatewayRoutingIT {
 
 	@BeforeEach
 	void setUp() {
+		TestTokens.publishKeys(auth);
 		client = RestClient.builder().baseUrl("http://localhost:" + port)
 				.defaultStatusHandler(status -> true, (request, response) -> {
 				}).build();
@@ -80,11 +82,12 @@ class GatewayRoutingIT {
 		orders.stubFor(post("/api/orders").withRequestBody(equalToJson("{\"a\":1}"))
 				.willReturn(aResponse().withStatus(201).withHeader("Location", "/api/orders/7")));
 
-		ResponseEntity<String> response = client.post().uri("/api/orders")
+		ResponseEntity<String> response = client.post().uri("/api/orders").header("Authorization", "Bearer " + TestTokens.valid("ana"))
 				.contentType(MediaType.APPLICATION_JSON).body("{\"a\":1}").retrieve().toEntity(String.class);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		assertThat(response.getHeaders().getFirst("Location")).isEqualTo("/api/orders/7");
+		orders.verify(postRequestedFor(urlEqualTo("/api/orders")).withHeader("Authorization", matching("Bearer .+")));
 	}
 
 	@Test
@@ -99,11 +102,21 @@ class GatewayRoutingIT {
 	}
 
 	@Test
+	void loginPagesGoToTheAuthServiceWithTheAddressTheBrowserUsed() {
+		auth.stubFor(get("/login").willReturn(ok("login page")));
+		auth.stubFor(get("/.well-known/openid-configuration").willReturn(ok("discovery")));
+
+		assertThat(fetch("/login").getBody()).isEqualTo("login page");
+		assertThat(fetch("/.well-known/openid-configuration").getBody()).isEqualTo("discovery");
+		auth.verify(getRequestedFor(urlEqualTo("/login")).withHeader("Host", equalTo("localhost:" + port)));
+	}
+
+	@Test
 	void serviceErrorsPassThroughUnchanged() {
 		orders.stubFor(get("/api/orders/9").willReturn(aResponse().withStatus(404)
 				.withHeader("Content-Type", "application/problem+json").withBody("{\"detail\":\"from orders\"}")));
 
-		ResponseEntity<String> response = fetch("/api/orders/9");
+		ResponseEntity<String> response = fetchLoggedIn("/api/orders/9");
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 		assertThat(response.getBody()).contains("from orders");
@@ -168,7 +181,12 @@ class GatewayRoutingIT {
 
 	@Test
 	void anythingElseIsNotRouted() {
-		assertThat(fetch("/api/payments").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(fetchLoggedIn("/api/payments").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	private ResponseEntity<String> fetchLoggedIn(String path) {
+		return client.get().uri(path).header("Authorization", "Bearer " + TestTokens.valid("ana"))
+				.retrieve().toEntity(String.class);
 	}
 
 	private ResponseEntity<String> fetch(String path) {

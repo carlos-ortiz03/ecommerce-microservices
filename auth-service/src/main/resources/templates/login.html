@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Log in</title>
+	<style>
+		:root { color-scheme: light dark; }
+		body { font: 16px/1.5 system-ui, sans-serif; max-width: 320px; margin: 15vh auto; padding: 0 20px; }
+		label { display: block; margin: 16px 0 4px; }
+		input, button { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; }
+		button { margin-top: 24px; cursor: pointer; }
+	</style>
+</head>
+<body>
+<h1>Log in</h1>
+<p role="alert" th:if="${param.error}">Wrong email or password.</p>
+<p role="status" th:if="${param.logout}">You are logged out.</p>
+<form method="post" th:action="@{/login}">
+	<label for="username">Email</label>
+	<input id="username" name="username" type="email" autocomplete="username" required autofocus>
+	<label for="password">Password</label>
+	<input id="password" name="password" type="password" autocomplete="current-password" required>
+	<button type="submit">Log in</button>
+</form>
+</body>
+</html>

@@ -12,12 +12,12 @@ E-commerce backend built as Spring Boot microservices.
 ## Services
 | Service | Port | Owns |
 |---|---|---|
-| gateway | 8080 | routing, later auth and rate limits |
+| gateway | 8080 | routing, token checks, rate limits |
 | catalog-service | 8081 | products, prices, stock |
 | order-service | 8082 | orders; coordinates checkout through Kafka |
 | payment-service | 8083 | payments (fake provider first) |
 | notification-service | 8084 | emails/logs triggered by events |
-| auth-service | 8085 | users, passwords, sign-up; later login and tokens (OIDC) |
+| auth-service | 8085 | users, passwords, sign-up, login and tokens (OIDC) |
 
 Shared libraries: `event-contracts` (topics and event payloads) and `messaging` (retries, dead-letter topics, outbox).
 
@@ -25,6 +25,7 @@ Shared libraries: `event-contracts` (topics and event payloads) and `messaging` 
 - Services never share a database or read another service's tables. They talk over REST or Kafka.
 - Keep scope small. No Kubernetes, no WebFlux, no native builds, no services beyond these six.
 - order-service and payment-service publish events only through the `Outbox`, in the transaction that saves the change.
+- Only auth-service issues tokens. The gateway requires one on every route unless `SecurityConfig` lists it as public.
 - Flyway owns the schema (`ddl-auto=validate`). Never edit an applied migration; add a new one.
 - API errors are RFC 7807 ProblemDetails. Client mistakes return 4xx, never 500.
 - No explanatory comments. Comment only to state a pattern future code must follow, phrased as a rule.

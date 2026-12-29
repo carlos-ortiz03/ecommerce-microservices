@@ -35,6 +35,7 @@ services:
     environment:
       CATALOG_SERVICE_URL: http://catalog-service:8081
       ORDER_SERVICE_URL: http://order-service:8082
+      AUTH_SERVICE_URL: http://auth-service:8085
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: *traces
     ports:
       - "127.0.0.1:8080:8080"
@@ -94,6 +95,24 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8084/actuator/health"]
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: ecommerce-auth
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_USERNAME: ecommerce
+      SPRING_DATASOURCE_PASSWORD: ecommerce # local development only
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: *traces
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8085/actuator/health"]
 
   postgres:
     image: postgres:18-alpine

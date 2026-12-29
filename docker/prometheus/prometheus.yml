@@ -15,3 +15,5 @@ scrape_configs:
         labels: { application: payment-service }
       - targets: ["notification-service:8084"]
         labels: { application: notification-service }
+      - targets: ["auth-service:8085"]
+        labels: { application: auth-service }

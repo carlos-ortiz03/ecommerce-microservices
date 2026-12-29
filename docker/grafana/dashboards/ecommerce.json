@@ -18,7 +18,7 @@
       "id": 1,
       "type": "stat",
       "title": "Services up",
-      "description": "Services Prometheus can reach, out of 5",
+      "description": "Services Prometheus can reach, out of 6",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -66,7 +66,7 @@
               },
               {
                 "color": "#0aac23",
-                "value": 5
+                "value": 6
               }
             ]
           },
@@ -395,6 +395,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
+                }
+              }
+            ]
           }
         ]
       }
@@ -517,6 +532,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
                 }
               }
             ]
@@ -645,6 +675,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
+                }
+              }
+            ]
           }
         ]
       }
@@ -767,6 +812,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
                 }
               }
             ]
@@ -895,6 +955,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
+                }
+              }
+            ]
           }
         ]
       }
@@ -1017,6 +1092,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7b61d1"
                 }
               }
             ]

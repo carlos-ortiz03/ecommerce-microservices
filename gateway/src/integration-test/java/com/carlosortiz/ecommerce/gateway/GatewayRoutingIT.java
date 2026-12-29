@@ -42,10 +42,15 @@ class GatewayRoutingIT {
 	static WireMockExtension orders = WireMockExtension.newInstance()
 			.options(wireMockConfig().dynamicPort().http2PlainDisabled(true)).build();
 
+	@RegisterExtension
+	static WireMockExtension auth = WireMockExtension.newInstance()
+			.options(wireMockConfig().dynamicPort().http2PlainDisabled(true)).build();
+
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("CATALOG_SERVICE_URL", catalog::baseUrl);
 		registry.add("ORDER_SERVICE_URL", orders::baseUrl);
+		registry.add("AUTH_SERVICE_URL", auth::baseUrl);
 		registry.add("spring.http.clients.read-timeout", () -> "500ms");
 	}
 
@@ -80,6 +85,17 @@ class GatewayRoutingIT {
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		assertThat(response.getHeaders().getFirst("Location")).isEqualTo("/api/orders/7");
+	}
+
+	@Test
+	void signUpGoesToTheAuthService() {
+		auth.stubFor(post("/api/users").withRequestBody(equalToJson("{\"a\":1}"))
+				.willReturn(aResponse().withStatus(201)));
+
+		ResponseEntity<String> response = client.post().uri("/api/users")
+				.contentType(MediaType.APPLICATION_JSON).body("{\"a\":1}").retrieve().toEntity(String.class);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 	}
 
 	@Test

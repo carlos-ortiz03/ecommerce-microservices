@@ -69,7 +69,7 @@ class OrderTest {
 	}
 
 	private static OrderItem item(String price, int quantity) {
-		return new OrderItem(UUID.randomUUID(), "SKU-1", "Mug", new BigDecimal(price), quantity);
+		return new OrderItem(UUID.randomUUID(), "SKU-1", "Crew Tee", "M", new BigDecimal(price), quantity);
 	}
 
 }

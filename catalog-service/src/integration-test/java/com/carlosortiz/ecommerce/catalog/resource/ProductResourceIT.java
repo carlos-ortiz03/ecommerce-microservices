@@ -3,6 +3,8 @@ package com.carlosortiz.ecommerce.catalog.resource;
 import com.carlosortiz.ecommerce.catalog.TestTokens;
 import com.carlosortiz.ecommerce.catalog.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
+import com.carlosortiz.ecommerce.catalog.model.Size;
+import com.carlosortiz.ecommerce.catalog.model.StyleResponse;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,41 +74,40 @@ class ProductResourceIT {
 	}
 
 	@Test
-	void createThenGetReturnsTheSameProduct() {
+	void eachSizeIsReadWithTheDetailsOfItsStyle() {
 		String sku = uniqueSku();
+		UUID id = create(sku, "19.99", 50).getBody().id();
 
-		ResponseEntity<ProductResponse> created = create(sku, "19.99", 50);
+		ProductResponse product = read(id);
 
-		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-		ProductResponse body = created.getBody();
-		assertThat(body.id()).isNotNull();
-		assertThat(created.getHeaders().getLocation()).isEqualTo(URI.create("/api/products/" + body.id()));
-
-		ResponseEntity<ProductResponse> fetched = client.get().uri("/{id}", body.id())
-				.retrieve().toEntity(ProductResponse.class);
-
-		assertThat(fetched.getStatusCode()).isEqualTo(HttpStatus.OK);
-		assertThat(fetched.getBody().sku()).isEqualTo(sku);
-		assertThat(fetched.getBody().price()).isEqualByComparingTo("19.99");
-		assertThat(fetched.getBody().stock()).isEqualTo(50);
+		assertThat(product.sku()).isEqualTo(sku);
+		assertThat(product.size()).isEqualTo(Size.M);
+		assertThat(product.name()).isEqualTo("Shirt " + sku);
+		assertThat(product.price()).isEqualByComparingTo("19.99");
+		assertThat(product.stock()).isEqualTo(50);
 	}
 
 	@Test
-	void updateChangesFieldsAndTimestamp() {
+	void updateChangesTheStockAndTimestamp() {
 		ProductResponse original = create(uniqueSku(), "10.00", 5).getBody();
 
-		ResponseEntity<ProductResponse> updated = client.put().uri("/{id}", original.id())
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("name", "Renamed", "price", new BigDecimal("12.50"), "stock", 3, "version", original.version()))
-				.retrieve().toEntity(ProductResponse.class);
+		assertThat(update(original.id(), 3, original.version()).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-		assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
-		assertThat(updated.getBody().name()).isEqualTo("Renamed");
-		assertThat(updated.getBody().price()).isEqualByComparingTo("12.50");
-		assertThat(updated.getBody().stock()).isEqualTo(3);
-		assertThat(updated.getBody().sku()).isEqualTo(original.sku());
-		assertThat(updated.getBody().updatedAt()).isAfter(original.updatedAt());
-		assertThat(updated.getBody().version()).isEqualTo(original.version() + 1);
+		ProductResponse updated = read(original.id());
+		assertThat(updated.stock()).isEqualTo(3);
+		assertThat(updated.version()).isEqualTo(original.version() + 1);
+		assertThat(updated.updatedAt()).isAfter(original.updatedAt());
+	}
+
+	@Test
+	void missingNegativeOrFractionalStockIsRejected() {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+
+		for (Map<String, Object> body : List.<Map<String, Object>>of(Map.of("version", 0),
+				Map.of("stock", -1, "version", 0), Map.of("stock", 2.9, "version", 0))) {
+			assertThat(client.put().uri("/{id}", id).contentType(MediaType.APPLICATION_JSON).body(body)
+					.retrieve().toEntity(JSON_OBJECT).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		}
 	}
 
 	@Test
@@ -119,17 +120,6 @@ class ProductResourceIT {
 		assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 		ProductResponse current = client.get().uri("/{id}", original.id()).retrieve().body(ProductResponse.class);
 		assertThat(current.stock()).isEqualTo(4);
-	}
-
-	@Test
-	void priceIsAlwaysReturnedWithTwoDecimals() {
-		ResponseEntity<String> created = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", uniqueSku(), "name", "Whole price", "price", 5, "stock", 1))
-				.retrieve().toEntity(String.class);
-
-		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-		assertThat(created.getBody()).contains("\"price\":5.00");
 	}
 
 	@Test
@@ -159,63 +149,6 @@ class ProductResourceIT {
 		assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 		assertThat(missing.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
 		assertThat(missing.getBody()).containsEntry("status", 404);
-	}
-
-	@Test
-	void duplicateSkuIsRejectedWithConflict() {
-		String sku = uniqueSku();
-		create(sku, "1.00", 1);
-
-		ResponseEntity<Map<String, Object>> duplicate = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", sku, "name", "Duplicate", "price", BigDecimal.ONE, "stock", 1))
-				.retrieve().toEntity(JSON_OBJECT);
-
-		assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-		assertThat((String) duplicate.getBody().get("detail")).contains(sku);
-	}
-
-	@Test
-	@SuppressWarnings("unchecked")
-	void invalidRequestListsEachRejectedField() {
-		ResponseEntity<Map<String, Object>> response = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", "", "name", "Bad", "price", new BigDecimal("-1"), "stock", -5))
-				.retrieve().toEntity(JSON_OBJECT);
-
-		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-		Map<String, String> errors = (Map<String, String>) response.getBody().get("errors");
-		assertThat(errors).containsOnlyKeys("sku", "price", "stock");
-	}
-
-	@Test
-	@SuppressWarnings("unchecked")
-	void malformedFieldValuesAreRejected() {
-		ResponseEntity<Map<String, Object>> lowercaseSku = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", "mug-wht", "name", "Mug", "price", BigDecimal.ONE, "stock", 1))
-				.retrieve().toEntity(JSON_OBJECT);
-		assertThat(lowercaseSku.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-		assertThat((Map<String, String>) lowercaseSku.getBody().get("errors")).containsKey("sku");
-
-		ResponseEntity<Map<String, Object>> fractionalStock = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", uniqueSku(), "name", "Mug", "price", BigDecimal.ONE, "stock", 2.9))
-				.retrieve().toEntity(JSON_OBJECT);
-		assertThat(fractionalStock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-
-		ResponseEntity<Map<String, Object>> missingStock = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", uniqueSku(), "name", "Mug", "price", BigDecimal.ONE))
-				.retrieve().toEntity(JSON_OBJECT);
-		assertThat(missingStock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-		assertThat((Map<String, String>) missingStock.getBody().get("errors")).containsKey("stock");
-
-		ResponseEntity<Map<String, Object>> nulInName = client.post()
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", uniqueSku(), "name", "Bad\u0000Name", "price", BigDecimal.ONE, "stock", 1))
-				.retrieve().toEntity(JSON_OBJECT);
-		assertThat(nulInName.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
@@ -251,14 +184,10 @@ class ProductResourceIT {
 
 	private void assertChangesAreRejected(RestClient caller, HttpStatus expected) {
 		ProductResponse product = read(create(uniqueSku(), "1.00", 1).getBody().id());
-		String newSku = uniqueSku();
 
 		List<ResponseEntity<Map<String, Object>>> responses = List.of(
-				caller.post().contentType(MediaType.APPLICATION_JSON)
-						.body(Map.of("sku", newSku, "name", "Mug", "price", BigDecimal.ONE, "stock", 1))
-						.retrieve().toEntity(JSON_OBJECT),
 				caller.put().uri("/{id}", product.id()).contentType(MediaType.APPLICATION_JSON)
-						.body(Map.of("name", "Changed", "price", BigDecimal.TEN, "stock", 9, "version", product.version()))
+						.body(Map.of("stock", 9, "version", product.version()))
 						.retrieve().toEntity(JSON_OBJECT),
 				caller.delete().uri("/{id}", product.id()).retrieve().toEntity(JSON_OBJECT));
 
@@ -268,7 +197,6 @@ class ProductResourceIT {
 			assertThat(response.getHeaders().getFirst("WWW-Authenticate")).startsWith("Bearer");
 		});
 		assertThat(read(product.id())).isEqualTo(product);
-		assertThat(create(newSku, "1.00", 1).getStatusCode()).isEqualTo(HttpStatus.CREATED);
 	}
 
 	private ProductResponse read(UUID id) {
@@ -278,15 +206,17 @@ class ProductResourceIT {
 	private ResponseEntity<Map<String, Object>> update(UUID id, int stock, long version) {
 		return client.put().uri("/{id}", id)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("name", "Updated", "price", BigDecimal.TEN, "stock", stock, "version", version))
+				.body(Map.of("stock", stock, "version", version))
 				.retrieve().toEntity(JSON_OBJECT);
 	}
 
 	private ResponseEntity<ProductResponse> create(String sku, String price, int stock) {
-		return client.post()
+		StyleResponse style = client.post().uri(URI.create("http://localhost:" + port + "/api/styles"))
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("sku", sku, "name", "Product " + sku, "price", new BigDecimal(price), "stock", stock))
-				.retrieve().toEntity(ProductResponse.class);
+				.body(Map.of("name", "Shirt " + sku, "price", new BigDecimal(price),
+						"sizes", List.of(Map.of("sku", sku, "size", "M", "stock", stock))))
+				.retrieve().body(StyleResponse.class);
+		return client.get().uri("/{id}", style.sizes().getFirst().productId()).retrieve().toEntity(ProductResponse.class);
 	}
 
 	private static String uniqueSku() {

@@ -14,7 +14,7 @@ Online shirt shop: Spring Boot microservices and a Next.js frontend.
 | Service | Port | Owns |
 |---|---|---|
 | gateway | 8080 | routing, token checks, rate limits |
-| catalog-service | 8081 | products, prices, stock; anyone can read them, only admins change them |
+| catalog-service | 8081 | styles (name, price) and their products (one per size, with its own stock); anyone can read them, only admins change them |
 | order-service | 8082 | orders; coordinates checkout through Kafka |
 | payment-service | 8083 | payments (fake provider first) |
 | notification-service | 8084 | emails/logs triggered by events |

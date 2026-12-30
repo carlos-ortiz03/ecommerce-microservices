@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { type Cart, MAX_QUANTITY } from "@/lib/cart";
 import { readCart } from "@/lib/cart-cookie";
 import { describe, GatewayError } from "@/lib/errors";
-import { formatMoney, totalOf } from "@/lib/format";
+import { formatMoney, nameWithSize, totalOf } from "@/lib/format";
 import { getProduct, type Product } from "@/lib/products";
 import { currentEmail } from "@/lib/session";
 
@@ -61,7 +61,7 @@ async function CartContent({ cart }: { cart: Cart }) {
 }
 
 function CartLine({ productId, quantity, product }: Line) {
-  const name = product?.name ?? "Shirt no longer sold";
+  const name = product ? nameWithSize(product.name, product.size) : "Shirt no longer sold";
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
       <div className="min-w-40 flex-1">

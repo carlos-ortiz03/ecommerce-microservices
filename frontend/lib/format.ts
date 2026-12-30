@@ -13,3 +13,12 @@ export function formatTime(iso: string): string {
 export function totalOf(lines: { price: number; quantity: number }[]): number {
   return lines.reduce((cents, line) => cents + Math.round(line.price * 100) * line.quantity, 0) / 100;
 }
+
+export function formatSize(size: string): string {
+  return size === "ONE_SIZE" ? "One size" : size;
+}
+
+// Orders placed before sizes existed have none
+export function nameWithSize(name: string, size: string | null): string {
+  return size && size !== "ONE_SIZE" ? `${name} (${size})` : name;
+}

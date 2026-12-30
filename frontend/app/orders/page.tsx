@@ -4,7 +4,7 @@ import { OrderStatusBadge } from "@/components/order-status";
 import { Pager } from "@/components/pager";
 import { ProblemAlert } from "@/components/problem-alert";
 import { describe } from "@/lib/errors";
-import { formatMoney, formatTime } from "@/lib/format";
+import { formatMoney, formatTime, nameWithSize } from "@/lib/format";
 import { listOrders } from "@/lib/orders";
 import { pageNumber } from "@/lib/page";
 
@@ -32,7 +32,7 @@ async function OrderList({ page }: { page: number }) {
             <Link href={`/orders/${order.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4 hover:bg-muted/50">
               <span className="min-w-40 flex-1">
                 <span className="block font-medium">
-                  {order.items.map((item) => `${item.quantity} × ${item.productName}`).join(", ")}
+                  {order.items.map((item) => `${item.quantity} × ${nameWithSize(item.productName, item.size)}`).join(", ")}
                 </span>
                 <span className="text-sm text-muted-foreground">{formatTime(order.createdAt)}</span>
               </span>

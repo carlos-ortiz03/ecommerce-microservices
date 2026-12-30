@@ -3,21 +3,25 @@ import { gateway } from "./gateway";
 import type { Page } from "./page";
 import { currentEmail } from "./session";
 
-export type Product = {
+export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "ONE_SIZE";
+
+// One size of a style: this is what goes into a cart or an order
+export type Product = { id: string; sku: string; size: Size; name: string; price: number; stock: number };
+
+export type Style = {
   id: string;
-  sku: string;
   name: string;
   description: string | null;
   price: number;
-  stock: number;
+  sizes: { productId: string; size: Size; stock: number }[];
 };
 
 const SHARE_MS = 10_000;
 const MAX_SHARED = 500;
 const shared = new Map<string, { until: number; answer: Promise<unknown> }>();
 
-export function listProducts(page: number): Promise<Page<Product>> {
-  return share(`/api/products?size=12&page=${page - 1}`);
+export function listStyles(page: number): Promise<Page<Style>> {
+  return share(`/api/styles?size=12&page=${page - 1}`);
 }
 
 // Customers get a fresh price, counted under their own limit; guests get a shared answer

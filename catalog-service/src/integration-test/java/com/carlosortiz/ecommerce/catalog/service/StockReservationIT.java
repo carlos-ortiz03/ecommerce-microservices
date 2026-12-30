@@ -2,7 +2,10 @@ package com.carlosortiz.ecommerce.catalog.service;
 
 import com.carlosortiz.ecommerce.catalog.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.catalog.model.Product;
+import com.carlosortiz.ecommerce.catalog.model.Size;
+import com.carlosortiz.ecommerce.catalog.model.Style;
 import com.carlosortiz.ecommerce.catalog.repository.ProductRepository;
+import com.carlosortiz.ecommerce.catalog.repository.StyleRepository;
 import com.carlosortiz.ecommerce.contracts.EventHeaders;
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
@@ -46,6 +49,9 @@ class StockReservationIT {
 
 	@Autowired
 	private ProductRepository products;
+
+	@Autowired
+	private StyleRepository styles;
 
 	@Autowired
 	private KafkaTemplate<String, Object> kafka;
@@ -206,7 +212,10 @@ class StockReservationIT {
 
 	private UUID productWithStock(int quantity) {
 		String sku = "STOCK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-		return products.saveAndFlush(new Product(sku, "Product", null, BigDecimal.TEN, quantity)).getId();
+		Style style = new Style("Shirt", null, BigDecimal.TEN);
+		UUID id = style.addSize(sku, Size.M, quantity).getId();
+		styles.saveAndFlush(style);
+		return id;
 	}
 
 	private int stockOf(UUID product) {

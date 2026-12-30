@@ -6,7 +6,7 @@ import { ProblemAlert } from "@/components/problem-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isUuid } from "@/lib/cart";
 import { describe, GatewayError } from "@/lib/errors";
-import { formatMoney, formatTime } from "@/lib/format";
+import { formatMoney, formatTime, nameWithSize } from "@/lib/format";
 import { getOrder, type Order } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Order" };
@@ -40,7 +40,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         {order.items.map((item) => (
           <li key={item.productId} className="flex items-center gap-4 py-4">
             <span className="flex-1">
-              {item.quantity} × {item.productName}
+              {item.quantity} × {nameWithSize(item.productName, item.size)}
             </span>
             <span>{formatMoney(item.lineTotal)}</span>
           </li>

@@ -14,13 +14,13 @@ public record OrderResponse(
 		Instant createdAt,
 		Instant updatedAt) {
 
-	public record Item(UUID productId, String sku, String productName, BigDecimal unitPrice, int quantity,
+	public record Item(UUID productId, String sku, String productName, String size, BigDecimal unitPrice, int quantity,
 			BigDecimal lineTotal) {
 	}
 
 	public static OrderResponse from(Order order) {
 		List<Item> items = order.getItems().stream()
-				.map(item -> new Item(item.productId(), item.sku(), item.productName(), item.unitPrice(),
+				.map(item -> new Item(item.productId(), item.sku(), item.productName(), item.size(), item.unitPrice(),
 						item.quantity(), item.lineTotal()))
 				.toList();
 		return new OrderResponse(order.getId(), order.getStatus(), order.getFailureReason(), items, order.getTotal(),

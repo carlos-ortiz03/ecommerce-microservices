@@ -9,7 +9,7 @@ export type Order = {
   id: string;
   status: OrderStatus;
   failureReason: string | null;
-  items: { productId: string; sku: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }[];
+  items: { productId: string; sku: string; productName: string; size: string | null; unitPrice: number; quantity: number; lineTotal: number }[];
   total: number;
   createdAt: string;
 };

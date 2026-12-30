@@ -2,16 +2,21 @@ package com.carlosortiz.ecommerce.catalog.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+// One size of a style. Orders, carts and stock reservations point at this, never at the style.
 @Entity
 @Table(name = "products")
 public class Product {
@@ -22,14 +27,13 @@ public class Product {
 	@Column(nullable = false, unique = true, length = 64)
 	private String sku;
 
-	@Column(nullable = false)
-	private String name;
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "style_id", nullable = false, updatable = false)
+	private Style style;
 
-	@Column(columnDefinition = "text")
-	private String description;
-
-	@Column(nullable = false, precision = 12, scale = 2)
-	private BigDecimal price;
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, updatable = false, length = 10)
+	private Size size;
 
 	@Column(nullable = false)
 	private int stock;
@@ -46,16 +50,15 @@ public class Product {
 	protected Product() {
 	}
 
-	public Product(String sku, String name, String description, BigDecimal price, int stock) {
+	Product(Style style, String sku, Size size, int stock) {
 		this.id = UUID.randomUUID();
+		this.style = style;
 		this.sku = sku;
-		update(name, description, price, stock);
+		this.size = size;
+		this.stock = stock;
 	}
 
-	public void update(String name, String description, BigDecimal price, int stock) {
-		this.name = name;
-		this.description = description;
-		this.price = price.setScale(2);
+	public void setStock(int stock) {
 		this.stock = stock;
 	}
 
@@ -93,16 +96,12 @@ public class Product {
 		return sku;
 	}
 
-	public String getName() {
-		return name;
+	public Style getStyle() {
+		return style;
 	}
 
-	public String getDescription() {
-		return description;
-	}
-
-	public BigDecimal getPrice() {
-		return price;
+	public Size getSize() {
+		return size;
 	}
 
 	public int getStock() {

@@ -57,6 +57,7 @@ class GatewaySecurityIT {
 
 	@Test
 	void browsingAndSigningUpNeedNoToken() {
+		assertThat(call(HttpMethod.GET, "/api/styles", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.GET, "/api/products", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.GET, "/api/products/1", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.POST, "/api/users", null).getBody()).isEqualTo("reached");
@@ -65,7 +66,7 @@ class GatewaySecurityIT {
 	@Test
 	void everythingElseNeedsATokenAndNeverReachesAServiceWithoutOne() {
 		Map<String, HttpMethod> requests = Map.of("/api/orders", HttpMethod.POST, "/api/orders/1", HttpMethod.GET,
-				"/api/products", HttpMethod.POST, "/api/products/1", HttpMethod.DELETE, "/api/users/1", HttpMethod.GET,
+				"/api/styles", HttpMethod.POST, "/api/products/2", HttpMethod.PUT, "/api/products/1", HttpMethod.DELETE, "/api/users/1", HttpMethod.GET,
 				"/api/unknown", HttpMethod.GET);
 
 		requests.forEach((path, method) -> assertRejected(path, call(method, path, null)));

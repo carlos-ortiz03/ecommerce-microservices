@@ -107,6 +107,7 @@ class OrderResourceIT {
 				.statusCode(200)
 				.body("items", hasSize(2))
 				.body("items[0].sku", equalTo("MUG"))
+				.body("items[0].size", equalTo("M"))
 				.body("items[0].unitPrice", equalTo(19.99f))
 				.body("items[0].lineTotal", equalTo(39.98f))
 				.body("items[1].sku", equalTo("PEN"))
@@ -372,7 +373,7 @@ class OrderResourceIT {
 
 	private static String productJson(UUID id, String sku, String price) {
 		return """
-				{"id": "%s", "sku": "%s", "name": "Product %s", "description": null, "price": %s, "stock": 5,
+				{"id": "%s", "sku": "%s", "name": "Product %s", "size": "M", "description": null, "price": %s, "stock": 5,
 				 "version": 0, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
 				""".formatted(id, sku, sku, price);
 	}

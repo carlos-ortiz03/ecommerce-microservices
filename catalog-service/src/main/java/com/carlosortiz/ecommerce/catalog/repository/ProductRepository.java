@@ -2,6 +2,9 @@ package com.carlosortiz.ecommerce.catalog.repository;
 
 import com.carlosortiz.ecommerce.catalog.model.Product;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +14,10 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+	@Override
+	@EntityGraph(attributePaths = "style")
+	Page<Product> findAll(Pageable pageable);
 
 	boolean existsBySku(String sku);
 

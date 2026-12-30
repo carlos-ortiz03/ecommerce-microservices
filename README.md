@@ -7,7 +7,7 @@ An online shirt shop: six small backend services built with Java 21 and Spring B
 | Service | Port | What it does |
 |---|---|---|
 | gateway | 8080 | The only entry point: routes requests, checks tokens, limits request rates |
-| catalog-service | 8081 | Products, prices and stock |
+| catalog-service | 8081 | Shirts, prices, sizes and stock |
 | order-service | 8082 | Orders and their status |
 | payment-service | 8083 | Payments, with a fake provider for now |
 | notification-service | 8084 | Notifications triggered by events |
@@ -56,8 +56,10 @@ npm run dev
 
 | Request | Who can use it |
 |---|---|
-| `GET /api/products`, `GET /api/products/{id}` | Anyone |
-| `POST /api/products`, `PUT` and `DELETE /api/products/{id}` | Admins |
+| `GET /api/styles`, `GET /api/styles/{id}`: shirts with their sizes and stock | Anyone |
+| `GET /api/products`, `GET /api/products/{id}`: single sizes, which is what an order contains | Anyone |
+| `POST /api/styles`, `PUT` and `DELETE /api/styles/{id}`, `POST /api/styles/{id}/sizes` | Admins |
+| `PUT /api/products/{id}` (stock), `DELETE /api/products/{id}` | Admins |
 | `POST /api/users` (sign up) | Anyone |
 | `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |

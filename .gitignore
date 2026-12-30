@@ -6,3 +6,7 @@ target/
 ROADMAP.md
 .claude/
 CLAUDE.local.md
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

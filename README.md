@@ -35,6 +35,14 @@ Only the gateway takes API requests from outside, at http://localhost:8080. Ever
 
 `docker compose down` stops everything and keeps the data, except the traces in Jaeger. Add `-v` to delete all of it.
 
+**Frontend (in progress):** a Next.js app whose server calls the gateway. It needs Node.js 22 or newer and isn't in Compose yet:
+
+```bash
+cd frontend
+npm ci
+npm run dev   # http://localhost:3001
+```
+
 ## Use the API
 
 | Request | Who can use it |
@@ -52,7 +60,7 @@ curl -i http://localhost:8080/api/users -H 'Content-Type: application/json' \
   -d '{"email": "ana@example.com", "password": "at least 12 characters"}'
 ```
 
-**Log in:** there is no frontend yet, so use any OpenID Connect client with these settings:
+**Log in:** the frontend has no login yet, so use any OpenID Connect client with these settings:
 
 | Setting | Value |
 |---|---|

@@ -127,6 +127,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ecommerce # local development only
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: *traces
+      # Optional, from .env: without them the login page has no Google button
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8085/actuator/health"]

@@ -22,8 +22,12 @@ public class User {
 	@Column(nullable = false, unique = true, length = 254)
 	private String email;
 
-	@Column(name = "password_hash", nullable = false)
+	@Column(name = "password_hash")
 	private String passwordHash;
+
+	// Always recognise Google users by this, never by email: an email can move to another person
+	@Column(name = "google_id", unique = true, updatable = false)
+	private String googleId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -40,6 +44,12 @@ public class User {
 		this.email = email;
 		this.passwordHash = passwordHash;
 		this.role = role;
+	}
+
+	public static User fromGoogle(String googleId, String email) {
+		User user = new User(normalizeEmail(email), null, Role.CUSTOMER);
+		user.googleId = googleId;
+		return user;
 	}
 
 	public static String normalizeEmail(String email) {
@@ -61,6 +71,10 @@ public class User {
 
 	public String getPasswordHash() {
 		return passwordHash;
+	}
+
+	public boolean hasPassword() {
+		return passwordHash != null;
 	}
 
 	public Role getRole() {

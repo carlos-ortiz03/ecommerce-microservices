@@ -60,6 +60,7 @@ class GatewaySecurityIT {
 		assertThat(call(HttpMethod.GET, "/api/styles", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.GET, "/api/products", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.GET, "/api/products/1", null).getBody()).isEqualTo("reached");
+		assertThat(call(HttpMethod.GET, "/login/oauth2/code/google", null).getStatusCode().value()).isNotEqualTo(401);
 		assertThat(call(HttpMethod.POST, "/api/users", null).getBody()).isEqualTo("reached");
 	}
 

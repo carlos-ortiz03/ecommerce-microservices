@@ -20,6 +20,7 @@ public class LoginUserService implements UserDetailsService {
 	@Override
 	public UserDetails loadUserByUsername(String email) {
 		User user = repository.findByEmail(User.normalizeEmail(email))
+				.filter(User::hasPassword)
 				.orElseThrow(() -> new UsernameNotFoundException("No such user"));
 		return org.springframework.security.core.userdetails.User.withUsername(user.getId().toString())
 				.password(user.getPasswordHash())

@@ -99,6 +99,11 @@ class LoginFlowIT {
 	}
 
 	@Test
+	void googleIsNotOfferedUntilItIsSetUp() {
+		assertThat(mvc.get().uri("/login")).hasStatusOk().bodyText().doesNotContain("Google");
+	}
+
+	@Test
 	void wrongPasswordAndUnknownEmailLookTheSame() {
 		for (String email : new String[] {"ana@example.com", "nobody@example.com"}) {
 			MvcTestResult result = logIn(new MockHttpSession(), email, "wrong password!");

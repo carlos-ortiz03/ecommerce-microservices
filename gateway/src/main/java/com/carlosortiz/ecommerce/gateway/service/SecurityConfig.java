@@ -38,7 +38,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/styles/**", "/api/products/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/users").permitAll()
-						.requestMatchers("/login", "/oauth2/**", "/.well-known/**", "/userinfo", "/connect/**").permitAll()
+						.requestMatchers("/login", "/login/oauth2/**", "/oauth2/**", "/.well-known/**", "/userinfo", "/connect/**").permitAll()
 						.requestMatchers("/actuator/**", "/error").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(server -> server

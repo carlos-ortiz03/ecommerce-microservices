@@ -11,11 +11,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
-import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration(proxyBeanMethods = false)
-public class SecurityConfig implements WebMvcConfigurer {
+public class SecurityConfig {
 
 	@Bean
 	@Order(1)
@@ -44,17 +42,16 @@ public class SecurityConfig implements WebMvcConfigurer {
 
 	@Bean
 	@Order(3)
-	SecurityFilterChain loginPage(HttpSecurity http) throws Exception {
+	SecurityFilterChain loginPage(HttpSecurity http, GoogleLogin google) throws Exception {
+		if (google.enabled()) {
+			http.oauth2Login(google::configure);
+		}
 		return http.authorizeHttpRequests(requests -> requests
-						.requestMatchers("/error").permitAll()
+						// Keep /login here: the form's own permitAll covers it only with ?error or ?logout
+						.requestMatchers("/login", "/error").permitAll()
 						.anyRequest().authenticated())
 				.formLogin(form -> form.loginPage("/login").permitAll())
 				.build();
-	}
-
-	@Override
-	public void addViewControllers(ViewControllerRegistry registry) {
-		registry.addViewController("/login").setViewName("login");
 	}
 
 }

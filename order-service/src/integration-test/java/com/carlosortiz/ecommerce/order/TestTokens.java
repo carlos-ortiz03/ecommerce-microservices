@@ -13,6 +13,7 @@ import com.nimbusds.jwt.SignedJWT;
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -32,6 +33,10 @@ public final class TestTokens {
 
 	public static String of(UUID customer) {
 		return signed(KEY, claims -> claims.subject(customer.toString()));
+	}
+
+	public static String ofAdmin() {
+		return with(claims -> claims.claim("roles", List.of("ADMIN")));
 	}
 
 	public static String with(Consumer<JWTClaimsSet.Builder> changes) {

@@ -8,6 +8,7 @@ import com.carlosortiz.ecommerce.order.exception.CatalogUnavailableException;
 import com.carlosortiz.ecommerce.order.exception.IdempotencyKeyReusedException;
 import com.carlosortiz.ecommerce.order.exception.OrderNotFoundException;
 import com.carlosortiz.ecommerce.order.exception.QuantityLimitExceededException;
+import com.carlosortiz.ecommerce.order.model.AdminOrderResponse;
 import com.carlosortiz.ecommerce.order.model.CreateOrderRequest;
 import com.carlosortiz.ecommerce.order.model.Order;
 import com.carlosortiz.ecommerce.order.model.OrderItem;
@@ -122,6 +123,15 @@ public class OrderService {
 	public Page<OrderResponse> list(UUID customerId, int page, int size) {
 		return repository.findByCustomerId(customerId, PageRequest.of(page, size, NEWEST_FIRST))
 				.map(OrderResponse::from);
+	}
+
+	// Only for admins: customers must always go through list
+	@Transactional(readOnly = true)
+	public Page<AdminOrderResponse> listEveryones(OrderStatus status, int page, int size) {
+		PageRequest newestFirst = PageRequest.of(page, size, NEWEST_FIRST);
+		Page<Order> orders = status == null ? repository.findAll(newestFirst)
+				: repository.findByStatus(status, newestFirst);
+		return orders.map(AdminOrderResponse::from);
 	}
 
 	@Transactional(readOnly = true)

@@ -31,6 +31,14 @@ export function describe(error: unknown): Problem {
   return { message: `${fields.length > 0 ? fields.join(", ") : error.message}.` };
 }
 
+// Use this only for saves that send a version: elsewhere a 409 has other causes, such as a SKU already in use
+export function describeSave(error: unknown): Problem & { stale?: boolean } {
+  if (error instanceof GatewayError && error.status === 409) {
+    return { message: "This changed after you opened it, so nothing was saved.", stale: true };
+  }
+  return describe(error);
+}
+
 export function describeCheckout(error: unknown): Problem {
   const problem = describe(error);
   if (error instanceof GatewayError && error.status === 422) {

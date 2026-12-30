@@ -9,6 +9,7 @@ const TIMEOUT_MS = 12_000;
 
 type Options = {
   login?: "none" | "optional" | "required";
+  method?: "POST" | "PUT";
   body?: unknown;
   headers?: Record<string, string>;
 };
@@ -17,13 +18,13 @@ type Options = {
 export async function gateway<T>(path: `/api/${string}`, options: Options = {}): Promise<T> {
   // Keep this first: it stops the build from saving one answer and showing it to everyone
   await connection();
-  const { login = "none", body, headers } = options;
+  const { login = "none", method = "POST", body, headers } = options;
   const token = login === "none" ? null : await accessToken();
   if (login === "required" && !token) {
     throw new GatewayError(401, "Not logged in");
   }
   const response = await send(path, {
-    method: body === undefined ? "GET" : "POST",
+    method: body === undefined ? "GET" : method,
     body: body === undefined ? undefined : JSON.stringify(body),
     headers: {
       Accept: "application/json",

@@ -2,8 +2,7 @@ import "server-only";
 import { gateway } from "./gateway";
 import type { Page } from "./page";
 import { currentEmail } from "./session";
-
-export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "ONE_SIZE";
+import type { Size } from "./sizes";
 
 // One size of a style: this is what goes into a cart or an order
 export type Product = { id: string; sku: string; size: Size; name: string; price: number; stock: number };

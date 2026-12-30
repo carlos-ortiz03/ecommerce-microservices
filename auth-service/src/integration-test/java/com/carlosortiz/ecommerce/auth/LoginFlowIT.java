@@ -95,6 +95,7 @@ class LoginFlowIT {
 		Jwt id = jwtDecoder.decode(JsonPath.read(tokens, "$.id_token"));
 		assertThat(id.getSubject()).isEqualTo(ana.getId().toString());
 		assertThat(id.getClaimAsString("email")).isEqualTo("ana@example.com");
+		assertThat(id.getClaimAsStringList("roles")).containsExactly("CUSTOMER");
 		assertThat(id.getAudience()).containsExactly("web-app");
 	}
 
@@ -162,6 +163,8 @@ class LoginFlowIT {
 		assertThat(refreshed).hasStatusOk();
 		Jwt access = jwtDecoder.decode(JsonPath.read(body(refreshed), "$.access_token"));
 		assertThat(access.getClaimAsStringList("roles")).containsExactly("ADMIN");
+		Jwt id = jwtDecoder.decode(JsonPath.read(body(refreshed), "$.id_token"));
+		assertThat(id.getClaimAsStringList("roles")).containsExactly("ADMIN");
 		assertThat(refresh(first)).hasStatus(HttpStatus.BAD_REQUEST);
 	}
 

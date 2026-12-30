@@ -94,6 +94,16 @@ class GatewayRoutingIT {
 	}
 
 	@Test
+	void adminOrderRequestsGoToTheOrderServiceWithTheirQuery() {
+		orders.stubFor(get("/api/admin/orders?status=FAILED").willReturn(ok("failed orders")));
+
+		String body = client.get().uri("/api/admin/orders?status=FAILED")
+				.header("Authorization", "Bearer " + TestTokens.valid("ana")).retrieve().body(String.class);
+
+		assertThat(body).isEqualTo("failed orders");
+	}
+
+	@Test
 	void signUpGoesToTheAuthService() {
 		auth.stubFor(post("/api/users").withRequestBody(equalToJson("{\"a\":1}"))
 				.willReturn(aResponse().withStatus(201)));

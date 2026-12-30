@@ -50,7 +50,8 @@ public class TokenConfig {
 						.claim("roles", Collections.singletonList(user.getRole().name()));
 			}
 			else if (OidcParameterNames.ID_TOKEN.equals(context.getTokenType().getValue())) {
-				context.getClaims().claim("email", user.getEmail());
+				context.getClaims().claim("email", user.getEmail())
+						.claim("roles", Collections.singletonList(user.getRole().name()));
 			}
 		};
 	}

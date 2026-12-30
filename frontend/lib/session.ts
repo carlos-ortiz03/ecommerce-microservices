@@ -39,6 +39,11 @@ export async function currentEmail(): Promise<string | null> {
   return (await currentSession())?.tokens.email ?? null;
 }
 
+// Use this only to choose what to show: the services decide what a login may do
+export async function currentlyAdmin(): Promise<boolean> {
+  return (await currentSession())?.tokens.admin ?? false;
+}
+
 export async function accessToken(): Promise<string | null> {
   const session = await currentSession();
   if (!session) return null;

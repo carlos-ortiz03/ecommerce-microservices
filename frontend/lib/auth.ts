@@ -2,7 +2,7 @@ import "server-only";
 import * as oidc from "openid-client";
 import { APP_URL, AUTH_ISSUER, CLIENT_ID, CLIENT_SECRET, GATEWAY_URL } from "./config";
 
-export type Tokens = { accessToken: string; refreshToken: string; idToken: string; email: string; expiresAt: number };
+export type Tokens = { accessToken: string; refreshToken: string; idToken: string; email: string; admin: boolean; expiresAt: number };
 
 export type PendingLogin = { state: string; nonce: string; verifier: string; returnTo: string };
 
@@ -71,7 +71,8 @@ export function logoutUrl(tokens: Tokens): URL {
 }
 
 function toTokens(response: oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers): Tokens {
-  const email = response.claims()?.email;
+  const claims = response.claims();
+  const email = claims?.email;
   if (!response.refresh_token || !response.id_token || typeof email !== "string") {
     throw new Error("auth-service left out a token this app needs");
   }
@@ -80,6 +81,7 @@ function toTokens(response: oidc.TokenEndpointResponse & oidc.TokenEndpointRespo
     refreshToken: response.refresh_token,
     idToken: response.id_token,
     email,
+    admin: Array.isArray(claims?.roles) && claims.roles.includes("ADMIN"),
     expiresAt: Date.now() + (response.expires_in ?? 0) * 1000,
   };
 }

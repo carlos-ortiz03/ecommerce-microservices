@@ -3,7 +3,9 @@ import type { Cart } from "./cart";
 import { gateway } from "./gateway";
 import type { Page } from "./page";
 
-export type OrderStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+export const ORDER_STATUSES = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export type Order = {
   id: string;
@@ -24,6 +26,13 @@ export function placeOrder(cart: Cart): Promise<Order> {
 
 export function listOrders(page: number): Promise<Page<Order>> {
   return gateway(`/api/orders?size=20&page=${page - 1}`, { login: "required" });
+}
+
+export type AdminOrder = Order & { customerId: string };
+
+export function listEveryonesOrders(page: number, status?: OrderStatus): Promise<Page<AdminOrder>> {
+  const filter = status ? `&status=${status}` : "";
+  return gateway(`/api/admin/orders?size=20&page=${page - 1}${filter}`, { login: "required" });
 }
 
 export function getOrder(id: string): Promise<Order> {

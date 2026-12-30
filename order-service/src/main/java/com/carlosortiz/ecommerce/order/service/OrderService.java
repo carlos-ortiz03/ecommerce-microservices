@@ -18,6 +18,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -35,6 +38,9 @@ import java.util.stream.Collectors;
 public class OrderService {
 
 	private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+
+	// Always end with the ID: orders with the same time could otherwise repeat or go missing between pages
+	private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
 	private final OrderRepository repository;
 
@@ -56,7 +62,7 @@ public class OrderService {
 	}
 
 	// Never call another service inside a transaction: it holds a database connection while waiting
-	public OrderResponse create(String idempotencyKey, CreateOrderRequest request) {
+	public OrderResponse create(UUID customerId, String idempotencyKey, CreateOrderRequest request) {
 		Map<UUID, Integer> quantities = new LinkedHashMap<>();
 		request.items().forEach(item -> quantities.merge(item.productId(), item.quantity(), Integer::sum));
 
@@ -66,12 +72,12 @@ public class OrderService {
 			}
 		});
 
-		Optional<Order> earlier = repository.findByIdempotencyKey(idempotencyKey);
+		Optional<Order> earlier = repository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
 		if (earlier.isPresent()) {
 			return replay(earlier.get(), quantities);
 		}
 
-		Order order = new Order(idempotencyKey, priceItems(quantities));
+		Order order = new Order(customerId, idempotencyKey, priceItems(quantities));
 		try {
 			transactions.executeWithoutResult(status -> {
 				repository.saveAndFlush(order);
@@ -79,7 +85,8 @@ public class OrderService {
 			});
 		}
 		catch (DataIntegrityViolationException ex) {
-			return replay(repository.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> ex), quantities);
+			return replay(repository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
+					.orElseThrow(() -> ex), quantities);
 		}
 		log.info("Order {} placed", order.getId());
 		return OrderResponse.from(order);
@@ -112,13 +119,19 @@ public class OrderService {
 	}
 
 	@Transactional(readOnly = true)
-	public OrderResponse get(UUID id) {
-		return OrderResponse.from(find(id));
+	public Page<OrderResponse> list(UUID customerId, int page, int size) {
+		return repository.findByCustomerId(customerId, PageRequest.of(page, size, NEWEST_FIRST))
+				.map(OrderResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public OrderResponse get(UUID customerId, UUID id) {
+		return OrderResponse.from(findOwned(customerId, id));
 	}
 
 	@Transactional
-	public OrderResponse cancel(UUID id) {
-		Order order = find(id);
+	public OrderResponse cancel(UUID customerId, UUID id) {
+		Order order = findOwned(customerId, id);
 		order.cancel();
 		OrderResponse cancelled = OrderResponse.from(repository.saveAndFlush(order));
 		outbox.publish(Topics.ORDERS, id, new OrderCancelled(id));
@@ -150,6 +163,11 @@ public class OrderService {
 		}
 		log.info("Order {} is already {}; ignoring the change to {}", order.getId(), order.getStatus(), next);
 		return false;
+	}
+
+	// Use this for every customer request: another customer's order must look like one that doesn't exist
+	private Order findOwned(UUID customerId, UUID id) {
+		return repository.findByIdAndCustomerId(id, customerId).orElseThrow(() -> new OrderNotFoundException(id));
 	}
 
 	private Order find(UUID id) {

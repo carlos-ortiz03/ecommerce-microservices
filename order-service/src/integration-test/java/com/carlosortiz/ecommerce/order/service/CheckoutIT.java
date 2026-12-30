@@ -7,11 +7,14 @@ import com.carlosortiz.ecommerce.contracts.PaymentFailed;
 import com.carlosortiz.ecommerce.contracts.PaymentSucceeded;
 import com.carlosortiz.ecommerce.contracts.StockRejected;
 import com.carlosortiz.ecommerce.contracts.Topics;
+import com.carlosortiz.ecommerce.order.TestTokens;
 import com.carlosortiz.ecommerce.order.TestcontainersConfiguration;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +58,7 @@ class CheckoutIT {
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("catalog.base-url", catalog::baseUrl);
+		registry.add("AUTH_SERVICE_URL", catalog::baseUrl);
 	}
 
 	@Autowired
@@ -71,6 +75,13 @@ class CheckoutIT {
 
 	@LocalServerPort
 	private int port;
+
+	private final UUID customerId = UUID.randomUUID();
+
+	@BeforeEach
+	void setUp() {
+		TestTokens.publishKeys(catalog);
+	}
 
 	@Test
 	void repeatedCheckoutPublishesOrderCreatedOnlyOnce() {
@@ -148,7 +159,7 @@ class CheckoutIT {
 	void publishedEventContinuesTheTraceOfTheRequest() {
 		UUID product = productInCatalog();
 		String traceId = UUID.randomUUID().toString().replace("-", "");
-		UUID order = UUID.fromString(given().port(port).contentType(ContentType.JSON)
+		UUID order = UUID.fromString(customer().contentType(ContentType.JSON)
 				.header("Idempotency-Key", UUID.randomUUID().toString())
 				.header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01")
 				.header("correlation-id", "checkout-42")
@@ -177,14 +188,18 @@ class CheckoutIT {
 		return new String(message.headers().lastHeader(name).value(), StandardCharsets.UTF_8);
 	}
 
+	private RequestSpecification customer() {
+		return given().port(port).auth().oauth2(TestTokens.of(customerId));
+	}
+
 	private UUID checkout(String key, UUID product) {
-		return UUID.fromString(given().port(port).contentType(ContentType.JSON).header("Idempotency-Key", key)
+		return UUID.fromString(customer().contentType(ContentType.JSON).header("Idempotency-Key", key)
 				.body(Map.of("items", List.of(Map.of("productId", product, "quantity", 2))))
 				.post("/api/orders").then().statusCode(201).extract().path("id"));
 	}
 
 	private void cancel(UUID order) {
-		given().port(port).post("/api/orders/{id}/cancel", order).then().statusCode(200);
+		customer().post("/api/orders/{id}/cancel", order).then().statusCode(200);
 	}
 
 	private void send(String topic, UUID order, Object event) {
@@ -192,7 +207,7 @@ class CheckoutIT {
 	}
 
 	private void awaitStatus(UUID order, String expected) {
-		await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(given().port(port)
+		await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(customer()
 				.get("/api/orders/{id}", order).<String>path("status")).isEqualTo(expected));
 	}
 

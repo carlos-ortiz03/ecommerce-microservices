@@ -26,6 +26,7 @@ Shared libraries: `event-contracts` (topics and event payloads) and `messaging` 
 - Keep scope small. No Kubernetes, no WebFlux, no native builds, no services beyond these six.
 - order-service and payment-service publish events only through the `Outbox`, in the transaction that saves the change.
 - Only auth-service issues tokens. The gateway requires one on every route unless `SecurityConfig` lists it as public.
+- order-service checks the token itself too. The customer is always the token's subject, never a value from the request.
 - Flyway owns the schema (`ddl-auto=validate`). Never edit an applied migration; add a new one.
 - API errors are RFC 7807 ProblemDetails. Client mistakes return 4xx, never 500.
 - No explanatory comments. Comment only to state a pattern future code must follow, phrased as a rule.

@@ -44,7 +44,7 @@ export async function checkout(_: Problem | null, form: FormData): Promise<Probl
     return describeCheckout(error);
   }
   await clearCart();
-  redirect(`/orders/${order.id}`);
+  redirect(`/orders/${order.id}?placed=1`);
 }
 
 export type SignUpState = { email?: string; created?: boolean; problem?: Problem };

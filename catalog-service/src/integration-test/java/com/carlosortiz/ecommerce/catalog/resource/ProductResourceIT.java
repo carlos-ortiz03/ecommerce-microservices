@@ -250,7 +250,7 @@ class ProductResourceIT {
 	}
 
 	private void assertChangesAreRejected(RestClient caller, HttpStatus expected) {
-		ProductResponse product = create(uniqueSku(), "1.00", 1).getBody();
+		ProductResponse product = read(create(uniqueSku(), "1.00", 1).getBody().id());
 		String newSku = uniqueSku();
 
 		List<ResponseEntity<Map<String, Object>>> responses = List.of(
@@ -267,8 +267,12 @@ class ProductResourceIT {
 			assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
 			assertThat(response.getHeaders().getFirst("WWW-Authenticate")).startsWith("Bearer");
 		});
-		assertThat(visitor.get().uri("/{id}", product.id()).retrieve().body(ProductResponse.class)).isEqualTo(product);
+		assertThat(read(product.id())).isEqualTo(product);
 		assertThat(create(newSku, "1.00", 1).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+	}
+
+	private ProductResponse read(UUID id) {
+		return visitor.get().uri("/{id}", id).retrieve().body(ProductResponse.class);
 	}
 
 	private ResponseEntity<Map<String, Object>> update(UUID id, int stock, long version) {

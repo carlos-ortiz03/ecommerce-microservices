@@ -67,6 +67,7 @@ class GatewaySecurityIT {
 	@Test
 	void everythingElseNeedsATokenAndNeverReachesAServiceWithoutOne() {
 		Map<String, HttpMethod> requests = Map.of("/api/orders", HttpMethod.POST, "/api/orders/1", HttpMethod.GET,
+				"/api/admin/orders", HttpMethod.GET,
 				"/api/styles", HttpMethod.POST, "/api/products/2", HttpMethod.PUT, "/api/products/1", HttpMethod.DELETE, "/api/users/1", HttpMethod.GET,
 				"/api/unknown", HttpMethod.GET);
 

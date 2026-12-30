@@ -63,6 +63,7 @@ npm run dev
 | `POST /api/users` (sign up) | Anyone |
 | `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |
+| `GET /api/admin/orders`, optionally with `?status=FAILED`: everyone's orders | Admins |
 
 **Sign up:**
 
@@ -92,7 +93,7 @@ GOOGLE_CLIENT_SECRET=...
 
 Then run `docker compose up -d auth-service`. An email that already has a password account can't be taken over by a Google login; that person logs in with their password.
 
-**Make someone an admin:** there is no default admin account. Sign up, run this, then log in again to get a token with the new role:
+**Make someone an admin:** there is no default admin account. Sign up, run this, then log in again to get a token with the new role. Admins manage shirts, stock and orders at http://localhost:3001/admin:
 
 ```bash
 docker compose exec postgres psql -U ecommerce -d auth \

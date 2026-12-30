@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -66,6 +67,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(AuthenticationException.class)
 	ProblemDetail handleNotLoggedIn(AuthenticationException ex) {
 		return problem(HttpStatus.UNAUTHORIZED, "A valid access token is required");
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	ProblemDetail handleNotAllowed(AccessDeniedException ex) {
+		return problem(HttpStatus.FORBIDDEN, "Only an admin can do this");
 	}
 
 	@ExceptionHandler(AuthenticationServiceException.class)

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { countItems } from "@/lib/cart";
 import { readCart } from "@/lib/cart-cookie";
-import { currentEmail } from "@/lib/session";
+import { currentEmail, currentlyAdmin } from "@/lib/session";
 import { LoginLink } from "./problem-alert";
 import { Button } from "./ui/button";
 
 export async function SiteHeader() {
-  const [email, cart] = await Promise.all([currentEmail(), readCart()]);
+  const [email, admin, cart] = await Promise.all([currentEmail(), currentlyAdmin(), readCart()]);
   const link = "hover:underline underline-offset-4";
   return (
     <header className="border-b">
@@ -20,6 +20,11 @@ export async function SiteHeader() {
         <Link href="/cart" className={link}>
           Cart ({countItems(cart)})
         </Link>
+        {admin && (
+          <Link href="/admin" className={link}>
+            Admin
+          </Link>
+        )}
         <div className="ml-auto flex items-center gap-4">
           {email ? (
             <>

@@ -124,6 +124,14 @@ class StyleResourceIT {
 	}
 
 	@Test
+	void addingASizeDoesNotMakeAnOpenEditOutdated() {
+		StyleResponse opened = create("10.00");
+		addSize(opened.id(), size(uniqueCode(), "L", 4));
+
+		assertThat(update(opened.id(), "12.00", opened.version()).getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
 	void duplicateSkuSavesNothing() {
 		String taken = create("1.00").sizes().getFirst().sku();
 		String code = uniqueCode();

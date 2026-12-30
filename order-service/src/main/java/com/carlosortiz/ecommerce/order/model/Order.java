@@ -111,6 +111,10 @@ public class Order {
 		return id;
 	}
 
+	public UUID getCustomerId() {
+		return customerId;
+	}
+
 	public OrderStatus getStatus() {
 		return status;
 	}

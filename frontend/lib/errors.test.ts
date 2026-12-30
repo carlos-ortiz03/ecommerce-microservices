@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describe, describeCheckout, GatewayError } from "./errors.ts";
+import { describe, describeCheckout, describeSave, GatewayError } from "./errors.ts";
 
 test("errors that aren't from the gateway are never swallowed", () => {
   const error = new Error("NEXT_REDIRECT");
@@ -29,4 +29,10 @@ test("validation errors name the field", () => {
 test("checkout says when trying again is safe", () => {
   assert.match(describeCheckout(new GatewayError(503, "x")).message, /can't be charged twice/);
   assert.match(describeCheckout(new GatewayError(422, "x")).message, /no longer sold/);
+});
+
+test("only an outdated save asks for a reload", () => {
+  assert.equal(describeSave(new GatewayError(409, "x")).stale, true);
+  assert.equal(describeSave(new GatewayError(400, "x")).stale, undefined);
+  assert.equal(describe(new GatewayError(409, "SKU TEE-M already exists")).message, "SKU TEE-M already exists.");
 });

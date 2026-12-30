@@ -15,8 +15,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -32,13 +34,16 @@ public class SecurityConfig {
 	SecurityFilterChain orderSecurity(HttpSecurity http,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
 		AuthenticationEntryPoint rejected = rejected(errors);
+		AccessDeniedHandler notAllowed = notAllowed(errors);
 		return http
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers("/actuator/**", "/error").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(server -> server
 						.jwt(jwt -> { })
 						.authenticationEntryPoint(rejected)
+						.accessDeniedHandler(notAllowed)
 						.withObjectPostProcessor(new ObjectPostProcessor<BearerTokenAuthenticationFilter>() {
 							@Override
 							public <T extends BearerTokenAuthenticationFilter> T postProcess(T filter) {
@@ -71,6 +76,14 @@ public class SecurityConfig {
 			if (!(ex instanceof AuthenticationServiceException)) {
 				standard.commence(request, response, ex);
 			}
+			errors.resolveException(request, response, null, ex);
+		};
+	}
+
+	private static AccessDeniedHandler notAllowed(HandlerExceptionResolver errors) {
+		BearerTokenAccessDeniedHandler standard = new BearerTokenAccessDeniedHandler();
+		return (request, response, ex) -> {
+			standard.handle(request, response, ex);
 			errors.resolveException(request, response, null, ex);
 		};
 	}

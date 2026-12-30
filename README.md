@@ -83,6 +83,15 @@ curl -i http://localhost:8080/api/users -H 'Content-Type: application/json' \
 
 Send the access token as `Authorization: Bearer <token>`. It lasts 15 minutes.
 
+**Sign in with Google (optional):** the login page shows a Google button once you add your own Google OAuth client. Create one of type "Web application" in the [Google Cloud Console](https://console.cloud.google.com/), with the redirect address `http://localhost:8080/login/oauth2/code/google`, and put its values in a `.env` file next to `docker-compose.yml`:
+
+```
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+```
+
+Then run `docker compose up -d auth-service`. An email that already has a password account can't be taken over by a Google login; that person logs in with their password.
+
 **Make someone an admin:** there is no default admin account. Sign up, run this, then log in again to get a token with the new role:
 
 ```bash

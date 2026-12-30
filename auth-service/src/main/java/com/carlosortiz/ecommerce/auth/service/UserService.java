@@ -31,4 +31,14 @@ public class UserService {
 		return UserResponse.from(repository.saveAndFlush(user));
 	}
 
+	// Never join a Google login to an existing account by email: whoever signed up may not own that address
+	public User findOrCreateGoogleUser(String googleId, String email) {
+		return repository.findByGoogleId(googleId).orElseGet(() -> {
+			if (repository.existsByEmail(User.normalizeEmail(email))) {
+				throw new EmailTakenException();
+			}
+			return repository.saveAndFlush(User.fromGoogle(googleId, email));
+		});
+	}
+
 }

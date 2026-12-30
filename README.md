@@ -1,0 +1,81 @@
+# E-commerce microservices
+
+The backend of an online shop, built with Java 21 and Spring Boot 4 as six small services. Customers sign up, log in, browse products and place orders. The checkout runs across services through Kafka events.
+
+## Services
+
+| Service | Port | What it does |
+|---|---|---|
+| gateway | 8080 | The only entry point: routes requests, checks tokens, limits request rates |
+| catalog-service | 8081 | Products, prices and stock |
+| order-service | 8082 | Orders and their status |
+| payment-service | 8083 | Payments, with a fake provider for now |
+| notification-service | 8084 | Notifications triggered by events |
+| auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
+
+Each service has its own PostgreSQL database and never reads another's.
+
+**Checkout:** order-service saves the order as `PENDING`, catalog-service reserves the stock, payment-service charges the customer, and the order becomes `PAID`. If the stock or the payment is refused, it becomes `FAILED` and any reserved stock goes back.
+
+## Run it
+
+You need Docker with Compose.
+
+```bash
+docker compose up --build --wait
+```
+
+Only the gateway takes API requests from outside, at http://localhost:8080. Every address below is reachable only from your own machine.
+
+| Tool | Address |
+|---|---|
+| Grafana: dashboards, logs, alerts | http://localhost:3000 |
+| Jaeger: traces | http://localhost:16686 |
+| Prometheus: metrics | http://localhost:9090 |
+
+`docker compose down` stops everything and keeps the data, except the traces in Jaeger. Add `-v` to delete all of it.
+
+## Use the API
+
+| Request | Who can use it |
+|---|---|
+| `GET /api/products`, `GET /api/products/{id}` | Anyone |
+| `POST /api/products`, `PUT` and `DELETE /api/products/{id}` | Admins |
+| `POST /api/users` (sign up) | Anyone |
+| `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
+| `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |
+
+**Sign up:**
+
+```bash
+curl -i http://localhost:8080/api/users -H 'Content-Type: application/json' \
+  -d '{"email": "ana@example.com", "password": "at least 12 characters"}'
+```
+
+**Log in:** there is no frontend yet, so use any OpenID Connect client with these settings:
+
+| Setting | Value |
+|---|---|
+| Flow | Authorization code with PKCE (S256) |
+| Discovery address | http://localhost:8080/.well-known/openid-configuration |
+| Client ID and secret | `web-app` and `web-app-local-secret` (local only), sent as Basic auth |
+| Redirect address | http://localhost:3001/api/auth/callback |
+| Scope | `openid` |
+
+Send the access token as `Authorization: Bearer <token>`. It lasts 15 minutes.
+
+**Make someone an admin:** there is no default admin account. Sign up, run this, then log in again to get a token with the new role:
+
+```bash
+docker compose exec postgres psql -U ecommerce -d auth \
+  -c "UPDATE users SET role = 'ADMIN' WHERE email = 'ana@example.com'"
+```
+
+## Run the tests
+
+You need Java 21. The integration tests also need Docker, because they start real databases and Kafka.
+
+```bash
+./mvnw test     # unit tests only
+./mvnw verify   # unit and integration tests
+```

@@ -73,6 +73,9 @@ class GatewayRoutingIT {
 		catalog.stubFor(get("/api/products?size=5").willReturn(ok("list")));
 		catalog.stubFor(get("/api/products/1").willReturn(ok("one")));
 
+		catalog.stubFor(get("/api/styles/1").willReturn(ok("style")));
+
+		assertThat(fetch("/api/styles/1").getBody()).isEqualTo("style");
 		assertThat(fetch("/api/products?size=5").getBody()).isEqualTo("list");
 		assertThat(fetch("/api/products/1").getBody()).isEqualTo("one");
 	}

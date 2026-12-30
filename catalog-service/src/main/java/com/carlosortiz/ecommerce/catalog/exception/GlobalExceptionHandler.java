@@ -31,8 +31,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final String UNIQUE_VIOLATION = "23505";
 
-	@ExceptionHandler(ProductNotFoundException.class)
-	ProblemDetail handleNotFound(ProductNotFoundException ex) {
+	@ExceptionHandler({ProductNotFoundException.class, StyleNotFoundException.class})
+	ProblemDetail handleNotFound(RuntimeException ex) {
 		return problem(HttpStatus.NOT_FOUND, ex.getMessage());
 	}
 
@@ -41,8 +41,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.CONFLICT, ex.getMessage());
 	}
 
-	@ExceptionHandler(StaleProductVersionException.class)
-	ProblemDetail handleStaleVersion(StaleProductVersionException ex) {
+	@ExceptionHandler(StaleVersionException.class)
+	ProblemDetail handleStaleVersion(StaleVersionException ex) {
 		return problem(HttpStatus.CONFLICT, ex.getMessage());
 	}
 

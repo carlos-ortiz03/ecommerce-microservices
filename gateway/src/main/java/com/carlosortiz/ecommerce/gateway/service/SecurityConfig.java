@@ -36,7 +36,7 @@ public class SecurityConfig {
 		AuthenticationEntryPoint loginRequired = loginRequired(problems);
 		return http
 				.authorizeHttpRequests(requests -> requests
-						.requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/styles/**", "/api/products/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/users").permitAll()
 						.requestMatchers("/login", "/oauth2/**", "/.well-known/**", "/userinfo", "/connect/**").permitAll()
 						.requestMatchers("/actuator/**", "/error").permitAll()

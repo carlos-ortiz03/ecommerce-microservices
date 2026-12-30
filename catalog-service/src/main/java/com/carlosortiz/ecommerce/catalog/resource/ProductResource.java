@@ -1,6 +1,5 @@
 package com.carlosortiz.ecommerce.catalog.resource;
 
-import com.carlosortiz.ecommerce.catalog.model.CreateProductRequest;
 import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
 import com.carlosortiz.ecommerce.catalog.model.UpdateProductRequest;
 import com.carlosortiz.ecommerce.catalog.service.ProductService;
@@ -11,18 +10,15 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
 import java.util.UUID;
 
 @RestController
@@ -37,20 +33,13 @@ public class ProductResource {
 	}
 
 	@GetMapping
-	public PagedModel<ProductResponse> list(@PageableDefault(size = 20, sort = {"name", "id"}) Pageable pageable) {
+	public PagedModel<ProductResponse> list(@PageableDefault(size = 20, sort = {"style.name", "sku"}) Pageable pageable) {
 		return new PagedModel<>(service.list(pageable));
 	}
 
 	@GetMapping("/{id}")
 	public ProductResponse get(@PathVariable UUID id) {
 		return service.get(id);
-	}
-
-	@PostMapping
-	public ResponseEntity<ProductResponse> create(@Valid @RequestBody CreateProductRequest request) {
-		ProductResponse created = service.create(request);
-		// Location headers are always relative, so they stay correct behind the gateway
-		return ResponseEntity.created(URI.create("/api/products/" + created.id())).body(created);
 	}
 
 	@PutMapping("/{id}")

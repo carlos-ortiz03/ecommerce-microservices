@@ -39,6 +39,9 @@ public class Order {
 	@Column(nullable = false, length = 20)
 	private OrderStatus status;
 
+	@Column(name = "failure_reason")
+	private String failureReason;
+
 	@Column(nullable = false, precision = 16, scale = 2)
 	private BigDecimal total;
 
@@ -76,8 +79,9 @@ public class Order {
 		changeStatus(OrderStatus.PAID);
 	}
 
-	public void markFailed() {
+	public void markFailed(String reason) {
 		changeStatus(OrderStatus.FAILED);
+		failureReason = reason;
 	}
 
 	public void cancel() {
@@ -109,6 +113,10 @@ public class Order {
 
 	public OrderStatus getStatus() {
 		return status;
+	}
+
+	public String getFailureReason() {
+		return failureReason;
 	}
 
 	public BigDecimal getTotal() {

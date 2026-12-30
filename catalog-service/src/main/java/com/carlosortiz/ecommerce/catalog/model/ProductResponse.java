@@ -6,7 +6,9 @@ import java.util.UUID;
 
 public record ProductResponse(
 		UUID id,
+		UUID styleId,
 		String sku,
+		Size size,
 		String name,
 		String description,
 		BigDecimal price,
@@ -16,8 +18,9 @@ public record ProductResponse(
 		Instant updatedAt) {
 
 	public static ProductResponse from(Product product) {
-		return new ProductResponse(product.getId(), product.getSku(), product.getName(),
-				product.getDescription(), product.getPrice(), product.getStock(), product.getVersion(),
+		Style style = product.getStyle();
+		return new ProductResponse(product.getId(), style.getId(), product.getSku(), product.getSize(),
+				style.getName(), style.getDescription(), style.getPrice(), product.getStock(), product.getVersion(),
 				product.getCreatedAt(), product.getUpdatedAt());
 	}
 

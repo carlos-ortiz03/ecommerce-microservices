@@ -178,6 +178,26 @@ class LoginFlowIT {
 	}
 
 	@Test
+	void logoutReturnsToTheAppAndEndsTheLogin() {
+		MockHttpSession session = new MockHttpSession();
+		String idToken = JsonPath.read(body(exchange(logInAndGetCode(session), VERIFIER)), "$.id_token");
+
+		MvcTestResult result = logOut(session, idToken, "http://localhost:3001/");
+
+		assertThat(result).hasStatus3xxRedirection();
+		assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("http://localhost:3001/");
+		assertThat(session.isInvalid()).isTrue();
+	}
+
+	@Test
+	void logoutNeverReturnsToAnUnknownAddress() {
+		MockHttpSession session = new MockHttpSession();
+		String idToken = JsonPath.read(body(exchange(logInAndGetCode(session), VERIFIER)), "$.id_token");
+
+		assertThat(logOut(session, idToken, "https://evil.example/")).hasStatus(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
 	void cleanupDeletesOnlyExpiredLogins() {
 		logInAndGetTokens();
 		assertThat(cleanup.deleteExpired()).isZero();
@@ -192,8 +212,16 @@ class LoginFlowIT {
 		return body(result);
 	}
 
+	private MvcTestResult logOut(MockHttpSession session, String idToken, String returnTo) {
+		return mvc.get().uri("/connect/logout").session(session).queryParam("id_token_hint", idToken)
+				.queryParam("post_logout_redirect_uri", returnTo).exchange();
+	}
+
 	private String logInAndGetCode() {
-		MockHttpSession session = new MockHttpSession();
+		return logInAndGetCode(new MockHttpSession());
+	}
+
+	private String logInAndGetCode(MockHttpSession session) {
 		assertThat(logIn(session, "Ana@Example.com", PASSWORD)).hasStatus3xxRedirection();
 		String url = authorize(session, challenge()).getResponse().getRedirectedUrl();
 		assertThat(url).startsWith(REDIRECT_URI).contains("state=xyz");

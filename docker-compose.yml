@@ -1,4 +1,4 @@
-# The whole system: `docker compose up --build`. Only the gateway takes API requests from outside.
+# The whole system: `docker compose up --build`. Only the gateway takes API requests from outside; the frontend serves the web pages.
 # To run a service from the IDE instead, start only what it needs, e.g. `docker compose up -d postgres kafka jaeger`.
 # Metrics, logs and alerts only cover services that run in Compose.
 # Keep this name in step with the filter in docker/alloy/config.alloy
@@ -42,6 +42,21 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+
+  frontend:
+    build: frontend
+    container_name: ecommerce-frontend
+    mem_limit: 512m
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      # The addresses the browser uses; auth-service must know APP_URL too, for its redirects
+      APP_URL: http://localhost:3001
+      AUTH_ISSUER: http://localhost:8080
+    ports:
+      - "127.0.0.1:3001:3001"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3001/api/health"]
 
   catalog-service:
     <<: *service

@@ -1,9 +1,7 @@
 package com.carlosortiz.ecommerce.catalog.service;
 
-import com.carlosortiz.ecommerce.catalog.exception.DuplicateSkuException;
 import com.carlosortiz.ecommerce.catalog.exception.ProductNotFoundException;
-import com.carlosortiz.ecommerce.catalog.exception.StaleProductVersionException;
-import com.carlosortiz.ecommerce.catalog.model.CreateProductRequest;
+import com.carlosortiz.ecommerce.catalog.exception.StaleVersionException;
 import com.carlosortiz.ecommerce.catalog.model.Product;
 import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
 import com.carlosortiz.ecommerce.catalog.model.UpdateProductRequest;
@@ -34,22 +32,12 @@ public class ProductService {
 	}
 
 	@Transactional
-	public ProductResponse create(CreateProductRequest request) {
-		if (repository.existsBySku(request.sku())) {
-			throw new DuplicateSkuException(request.sku());
-		}
-		Product product = new Product(request.sku(), request.name(), request.description(),
-				request.price(), request.stock());
-		return ProductResponse.from(repository.saveAndFlush(product));
-	}
-
-	@Transactional
 	public ProductResponse update(UUID id, UpdateProductRequest request) {
 		Product product = find(id);
 		if (product.getVersion() != request.version()) {
-			throw new StaleProductVersionException(id, request.version(), product.getVersion());
+			throw new StaleVersionException("Product", id, request.version(), product.getVersion());
 		}
-		product.update(request.name(), request.description(), request.price(), request.stock());
+		product.setStock(request.stock());
 		return ProductResponse.from(repository.saveAndFlush(product));
 	}
 

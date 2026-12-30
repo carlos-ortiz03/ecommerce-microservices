@@ -33,7 +33,7 @@ public class SecurityConfig {
 		AccessDeniedHandler notAllowed = notAllowed(errors);
 		return http
 				.authorizeHttpRequests(requests -> requests
-						.requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/styles/**", "/api/products/**").permitAll()
 						.requestMatchers("/actuator/**", "/error").permitAll()
 						.anyRequest().hasRole("ADMIN"))
 				.oauth2ResourceServer(server -> server

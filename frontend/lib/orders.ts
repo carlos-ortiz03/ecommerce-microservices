@@ -1,0 +1,31 @@
+import "server-only";
+import type { Cart } from "./cart";
+import { gateway } from "./gateway";
+import type { Page } from "./page";
+
+export type OrderStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+
+export type Order = {
+  id: string;
+  status: OrderStatus;
+  failureReason: string | null;
+  items: { productId: string; sku: string; productName: string; size: string | null; unitPrice: number; quantity: number; lineTotal: number }[];
+  total: number;
+  createdAt: string;
+};
+
+export function placeOrder(cart: Cart): Promise<Order> {
+  return gateway("/api/orders", {
+    login: "required",
+    headers: { "Idempotency-Key": cart.key },
+    body: { items: Object.entries(cart.items).map(([productId, quantity]) => ({ productId, quantity })) },
+  });
+}
+
+export function listOrders(page: number): Promise<Page<Order>> {
+  return gateway(`/api/orders?size=20&page=${page - 1}`, { login: "required" });
+}
+
+export function getOrder(id: string): Promise<Order> {
+  return gateway(`/api/orders/${id}`, { login: "required" });
+}

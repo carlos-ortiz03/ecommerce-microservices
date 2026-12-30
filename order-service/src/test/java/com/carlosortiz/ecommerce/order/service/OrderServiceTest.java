@@ -64,7 +64,7 @@ class OrderServiceTest {
 	void repeatedProductBecomesOneLineAndIsFetchedOnce() {
 		UUID productId = UUID.randomUUID();
 		when(catalog.getProduct(productId))
-				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
+				.thenReturn(new CatalogProduct(productId, "TEE-M", "Crew Tee", "M", new BigDecimal("4.50")));
 		when(repository.saveAndFlush(any(Order.class))).thenAnswer(call -> call.getArgument(0));
 
 		OrderResponse order = service.create(CUSTOMER, "key-1", new CreateOrderRequest(List.of(
@@ -94,7 +94,7 @@ class OrderServiceTest {
 				Duration.ofMillis(10));
 		when(catalog.getProduct(any())).thenAnswer(call -> {
 			Thread.sleep(50);
-			return new CatalogProduct(call.getArgument(0), "MUG", "Mug", new BigDecimal("4.50"));
+			return new CatalogProduct(call.getArgument(0), "TEE-M", "Crew Tee", "M", new BigDecimal("4.50"));
 		});
 
 		CreateOrderRequest request = new CreateOrderRequest(List.of(
@@ -143,7 +143,7 @@ class OrderServiceTest {
 	void newOrderIsAnnouncedWithItsItemsAndTotal() {
 		UUID productId = UUID.randomUUID();
 		when(catalog.getProduct(productId))
-				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
+				.thenReturn(new CatalogProduct(productId, "TEE-M", "Crew Tee", "M", new BigDecimal("4.50")));
 
 		OrderResponse order = service.create(CUSTOMER, "key-1", requestFor(productId, 2));
 
@@ -169,7 +169,7 @@ class OrderServiceTest {
 		UUID productId = winner.getItems().getFirst().productId();
 		when(repository.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.empty(), Optional.of(winner));
 		when(catalog.getProduct(productId))
-				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
+				.thenReturn(new CatalogProduct(productId, "TEE-M", "Crew Tee", "M", new BigDecimal("4.50")));
 		when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate key"));
 
 		assertThat(service.create(CUSTOMER, "key-1", requestFor(productId, 1)).id()).isEqualTo(winner.getId());
@@ -204,7 +204,7 @@ class OrderServiceTest {
 	}
 
 	private static Order pendingOrder() {
-		return new Order(CUSTOMER, "key-1", List.of(new OrderItem(UUID.randomUUID(), "MUG", "Mug", new BigDecimal("4.50"), 1)));
+		return new Order(CUSTOMER, "key-1", List.of(new OrderItem(UUID.randomUUID(), "TEE-M", "Crew Tee", "M", new BigDecimal("4.50"), 1)));
 	}
 
 }

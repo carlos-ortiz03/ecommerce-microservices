@@ -11,11 +11,13 @@ public record OrderItem(
 		@Column(name = "product_id", nullable = false) UUID productId,
 		@Column(nullable = false, length = 64) String sku,
 		@Column(name = "product_name", nullable = false) String productName,
+		@Column(length = 10) String size,
 		@Column(name = "unit_price", nullable = false, precision = 12, scale = 2) BigDecimal unitPrice,
 		@Column(nullable = false) int quantity) {
 
 	public static OrderItem snapshotOf(CatalogProduct product, int quantity) {
-		return new OrderItem(product.id(), product.sku(), product.name(), product.price().setScale(2), quantity);
+		return new OrderItem(product.id(), product.sku(), product.name(), product.size(),
+				product.price().setScale(2), quantity);
 	}
 
 	public BigDecimal lineTotal() {

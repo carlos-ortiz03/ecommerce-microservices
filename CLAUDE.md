@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-E-commerce backend built as Spring Boot microservices.
+Online shirt shop: Spring Boot microservices and a Next.js frontend.
 
 ## Stack
 - Java 21 (Amazon Corretto), Spring Boot 4.x, Maven multi-module (one parent POM, one module per service)
@@ -8,6 +8,7 @@ E-commerce backend built as Spring Boot microservices.
 - Kafka for events between services, Docker Compose for local infrastructure
 - Spring Cloud Gateway as the single entry point
 - Testing: JUnit 5 and Testcontainers
+- Frontend: Next.js, TypeScript, Tailwind CSS and shadcn/ui in `frontend/` (port 3001)
 
 ## Services
 | Service | Port | Owns |
@@ -27,6 +28,7 @@ Shared libraries: `event-contracts` (topics and event payloads) and `messaging` 
 - order-service and payment-service publish events only through the `Outbox`, in the transaction that saves the change.
 - Only auth-service issues tokens. The gateway requires one on every route unless `SecurityConfig` lists it as public.
 - order-service checks the token itself too. The customer is always the token's subject, never a value from the request.
+- The frontend calls only the gateway, and only from its server (`lib/gateway.ts`). Tokens never reach the browser.
 - Flyway owns the schema (`ddl-auto=validate`). Never edit an applied migration; add a new one.
 - API errors are RFC 7807 ProblemDetails. Client mistakes return 4xx, never 500.
 - No explanatory comments. Comment only to state a pattern future code must follow, phrased as a rule.
@@ -46,3 +48,4 @@ Shared libraries: `event-contracts` (topics and event payloads) and `messaging` 
   catalog = JUnit + RestClient, order = REST Assured + Mockito, payment = Cucumber,
   notification = Testcontainers Kafka + Awaitility, gateway = WireMock routing tests,
   auth = MockMvcTester. Don't standardize them.
+- Frontend: unit tests for `lib/` with Node's own test runner (`npm test`).

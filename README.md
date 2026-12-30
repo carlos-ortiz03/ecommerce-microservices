@@ -1,6 +1,6 @@
 # E-commerce microservices
 
-The backend of an online shop, built with Java 21 and Spring Boot 4 as six small services. Customers sign up, log in, browse products and place orders. The checkout runs across services through Kafka events.
+An online shirt shop: six small backend services built with Java 21 and Spring Boot 4, and a Next.js frontend. Customers sign up, log in, browse products and place orders. The checkout runs across services through Kafka events.
 
 ## Services
 
@@ -12,6 +12,8 @@ The backend of an online shop, built with Java 21 and Spring Boot 4 as six small
 | payment-service | 8083 | Payments, with a fake provider for now |
 | notification-service | 8084 | Notifications triggered by events |
 | auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
+
+The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie.
 
 Each service has its own PostgreSQL database and never reads another's.
 
@@ -35,12 +37,19 @@ Only the gateway takes API requests from outside, at http://localhost:8080. Ever
 
 `docker compose down` stops everything and keeps the data, except the traces in Jaeger. Add `-v` to delete all of it.
 
-**Frontend (in progress):** a Next.js app whose server calls the gateway. It needs Node.js 22 or newer and isn't in Compose yet:
+**Shop:** open http://localhost:3001. The catalog starts empty, so load some demo shirts first:
 
 ```bash
+docker compose exec -T postgres psql -U ecommerce -d catalog < docker/demo/shirts.sql
+```
+
+To work on the frontend with live reload, stop its container and run it with Node.js 24 or newer:
+
+```bash
+docker compose stop frontend
 cd frontend
 npm ci
-npm run dev   # http://localhost:3001
+npm run dev
 ```
 
 ## Use the API
@@ -60,7 +69,7 @@ curl -i http://localhost:8080/api/users -H 'Content-Type: application/json' \
   -d '{"email": "ana@example.com", "password": "at least 12 characters"}'
 ```
 
-**Log in:** the frontend has no login yet, so use any OpenID Connect client with these settings:
+**Log in:** use the shop, or any OpenID Connect client with these settings:
 
 | Setting | Value |
 |---|---|
@@ -87,3 +96,5 @@ You need Java 21. The integration tests also need Docker, because they start rea
 ./mvnw test     # unit tests only
 ./mvnw verify   # unit and integration tests
 ```
+
+The frontend has unit tests, run with `npm test` in `frontend/`.

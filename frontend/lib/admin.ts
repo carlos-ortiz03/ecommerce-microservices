@@ -17,7 +17,7 @@ export type AdminStyle = {
   sizes: { productId: string; sku: string; size: Size; stock: number; version: number }[];
 };
 
-export type LowStock = Product & { styleId: string };
+export type LowStock = Product;
 
 export const LOW_STOCK = 5;
 export const LOW_STOCK_SHOWN = 20;

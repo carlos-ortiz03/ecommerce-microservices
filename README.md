@@ -13,7 +13,7 @@ An online shirt shop: six small backend services built with Java 21 and Spring B
 | notification-service | 8084 | Notifications triggered by events |
 | auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
 
-The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie.
+The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie. A Content Security Policy blocks scripts that the shop didn't send itself. Pages are rendered on the server, and each shirt has its own page with a link preview.
 
 Each service has its own PostgreSQL database and never reads another's.
 

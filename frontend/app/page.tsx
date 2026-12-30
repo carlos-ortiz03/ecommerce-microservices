@@ -1,7 +1,8 @@
-import { Shirt } from "lucide-react";
+import Link from "next/link";
 import { AddToCart } from "@/components/add-to-cart";
 import { Pager } from "@/components/pager";
 import { ProblemAlert } from "@/components/problem-alert";
+import { ShirtPicture } from "@/components/shirt-picture";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { describe } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -33,11 +34,20 @@ async function StyleList({ page }: { page: number }) {
         {styles.content.map((style) => (
           <li key={style.id}>
             <Card className="h-full pt-0">
-              <div className="flex aspect-[4/3] items-center justify-center bg-muted text-muted-foreground">
-                <Shirt aria-hidden className="size-24" strokeWidth={1} />
-              </div>
+              <Link
+                href={`/shirts/${style.id}`}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="flex aspect-[4/3] items-center justify-center bg-picture"
+              >
+                <ShirtPicture name={style.name} className="h-5/6" />
+              </Link>
               <CardHeader>
-                <CardTitle>{style.name}</CardTitle>
+                <CardTitle>
+                  <Link href={`/shirts/${style.id}`} className="underline-offset-4 hover:underline">
+                    {style.name}
+                  </Link>
+                </CardTitle>
                 <CardDescription>{style.description}</CardDescription>
               </CardHeader>
               <CardContent className="mt-auto">

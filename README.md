@@ -33,7 +33,7 @@ Only the gateway takes API requests from outside, at http://localhost:8080. Ever
 | Jaeger: traces | http://localhost:16686 |
 | Prometheus: metrics | http://localhost:9090 |
 
-`docker compose down` stops everything and keeps the data. Add `-v` to delete the data too.
+`docker compose down` stops everything and keeps the data, except the traces in Jaeger. Add `-v` to delete all of it.
 
 ## Use the API
 

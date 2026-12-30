@@ -50,10 +50,19 @@ class OrderTest {
 		assertThat(order.getStatus()).isEqualTo(current);
 	}
 
+	@Test
+	void failedOrderKeepsItsReason() {
+		Order order = new Order(UUID.randomUUID(), "key-1", List.of(item("1.00", 1)));
+
+		order.markFailed("Card declined");
+
+		assertThat(order.getFailureReason()).isEqualTo("Card declined");
+	}
+
 	private static void moveTo(Order order, OrderStatus status) {
 		switch (status) {
 			case PAID -> order.markPaid();
-			case FAILED -> order.markFailed();
+			case FAILED -> order.markFailed("Card declined");
 			case CANCELLED -> order.cancel();
 			case PENDING -> throw new IllegalArgumentException("Nothing moves back to PENDING");
 		}

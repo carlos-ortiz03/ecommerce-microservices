@@ -152,7 +152,7 @@ public class OrderService {
 		Order order = find(id);
 		if (isStillPending(order, OrderStatus.FAILED)) {
 			log.info("Order {} failed: {}", id, reason);
-			order.markFailed();
+			order.markFailed(reason);
 		}
 	}
 

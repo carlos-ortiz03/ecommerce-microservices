@@ -8,6 +8,7 @@ import java.util.UUID;
 public record OrderResponse(
 		UUID id,
 		OrderStatus status,
+		String failureReason,
 		List<Item> items,
 		BigDecimal total,
 		Instant createdAt,
@@ -22,7 +23,7 @@ public record OrderResponse(
 				.map(item -> new Item(item.productId(), item.sku(), item.productName(), item.unitPrice(),
 						item.quantity(), item.lineTotal()))
 				.toList();
-		return new OrderResponse(order.getId(), order.getStatus(), items, order.getTotal(),
+		return new OrderResponse(order.getId(), order.getStatus(), order.getFailureReason(), items, order.getTotal(),
 				order.getCreatedAt(), order.getUpdatedAt());
 	}
 

@@ -113,6 +113,7 @@ class CheckoutIT {
 		send(Topics.PAYMENTS, order, new PaymentFailed(order, "Card declined"));
 
 		awaitStatus(order, "FAILED");
+		assertThat(customer().get("/api/orders/{id}", order).<String>path("failureReason")).isEqualTo("Card declined");
 	}
 
 	@Test
@@ -122,6 +123,7 @@ class CheckoutIT {
 		send(Topics.STOCK, order, new StockRejected(order, "Not enough stock"));
 
 		awaitStatus(order, "FAILED");
+		assertThat(customer().get("/api/orders/{id}", order).<String>path("failureReason")).isEqualTo("Not enough stock");
 	}
 
 	@Test

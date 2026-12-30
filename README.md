@@ -9,7 +9,7 @@ An online shirt shop: six small backend services built with Java 21 and Spring B
 | gateway | 8080 | The only entry point: routes requests, checks tokens, limits request rates |
 | catalog-service | 8081 | Shirts, prices, sizes and stock |
 | order-service | 8082 | Orders and their status |
-| payment-service | 8083 | Payments, with a fake provider for now |
+| payment-service | 8083 | Payments, through Stripe in test mode or a fake provider |
 | notification-service | 8084 | Notifications triggered by events |
 | auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
 
@@ -17,7 +17,7 @@ The frontend (`frontend/`, port 3001) calls only the gateway, and only from its 
 
 Each service has its own PostgreSQL database and never reads another's.
 
-**Checkout:** order-service saves the order as `PENDING`, catalog-service reserves the stock, payment-service charges the customer, and the order becomes `PAID`. If the stock or the payment is refused, it becomes `FAILED` and any reserved stock goes back.
+**Checkout:** order-service saves the order as `PENDING`, catalog-service reserves the stock, payment-service takes the payment, and the order becomes `PAID`. If the stock or the payment is refused, it becomes `FAILED` and any reserved stock goes back.
 
 ## Run it
 
@@ -52,6 +52,23 @@ npm ci
 npm run dev
 ```
 
+**Pay with Stripe (optional, test mode only):** by default a fake provider answers immediately and declines orders above $1,000. To pay on Stripe's page instead, install the [Stripe CLI](https://docs.stripe.com/stripe-cli), log in with `stripe login`, and keep this running so Stripe's webhooks reach your machine:
+
+```bash
+stripe listen --events checkout.session.completed,checkout.session.expired \
+  --forward-to localhost:8080/api/payments/webhook
+```
+
+Put the signing secret it prints, and your test secret key from the Stripe dashboard, in `.env`:
+
+```
+PAYMENT_PROVIDER=stripe
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+Then run `docker compose up -d payment-service`. Live keys are refused. Pay with the test card `4242 4242 4242 4242`, any future date and any CVC; `4000 0000 0000 0002` is declined. An order that isn't paid within an hour fails and its stock goes back.
+
 ## Use the API
 
 | Request | Who can use it |
@@ -63,6 +80,7 @@ npm run dev
 | `POST /api/users` (sign up) | Anyone |
 | `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |
+| `POST /api/payments/webhook`: payment results | Stripe, checked by its signature |
 | `GET /api/admin/orders`, optionally with `?status=FAILED`: everyone's orders | Admins |
 
 **Sign up:**

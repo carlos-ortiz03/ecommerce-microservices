@@ -1,6 +1,7 @@
 package com.carlosortiz.ecommerce.order.service;
 
 import com.carlosortiz.ecommerce.contracts.PaymentFailed;
+import com.carlosortiz.ecommerce.contracts.PaymentRequired;
 import com.carlosortiz.ecommerce.contracts.PaymentSucceeded;
 import com.carlosortiz.ecommerce.contracts.StockRejected;
 import com.carlosortiz.ecommerce.contracts.Topics;
@@ -16,6 +17,11 @@ public class CheckoutListener {
 
 	public CheckoutListener(OrderService orders) {
 		this.orders = orders;
+	}
+
+	@KafkaHandler
+	void on(PaymentRequired event) {
+		orders.requirePayment(event.orderId(), event.paymentUrl());
 	}
 
 	@KafkaHandler

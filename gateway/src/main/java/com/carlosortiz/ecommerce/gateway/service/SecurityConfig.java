@@ -38,6 +38,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/styles/**", "/api/products/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/users").permitAll()
+						// Keep this to POST on the webhook: only there does payment-service check a signature instead of a token
+						.requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
 						.requestMatchers("/login", "/login/oauth2/**", "/oauth2/**", "/.well-known/**", "/userinfo", "/connect/**").permitAll()
 						.requestMatchers("/actuator/**", "/error").permitAll()
 						.anyRequest().authenticated())

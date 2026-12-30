@@ -32,6 +32,9 @@ public class Payment {
 	@Column(name = "failure_reason")
 	private String failureReason;
 
+	@Column(name = "checkout_id")
+	private String checkoutId;
+
 	@Version
 	private Long version;
 
@@ -59,17 +62,27 @@ public class Payment {
 		return new Payment(orderId, PaymentStatus.CANCELLED, null, null);
 	}
 
-	public void complete(ChargeResult result) {
-		changeStatus(PaymentStatus.PENDING, result.approved() ? PaymentStatus.SUCCEEDED : PaymentStatus.FAILED);
-		failureReason = result.declineReason();
+	public void waitForCustomer(String checkoutId) {
+		changeStatus(PaymentStatus.PENDING, PaymentStatus.PENDING);
+		this.checkoutId = checkoutId;
 	}
 
-	public void cancelPending() {
-		changeStatus(PaymentStatus.PENDING, PaymentStatus.CANCELLED);
+	public void succeed() {
+		changeStatus(PaymentStatus.PENDING, PaymentStatus.SUCCEEDED);
 	}
 
-	public void markRefunded() {
-		changeStatus(PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED);
+	public void fail(String reason) {
+		changeStatus(PaymentStatus.PENDING, PaymentStatus.FAILED);
+		failureReason = reason;
+	}
+
+	public void startCancelling() {
+		changeStatus(status == PaymentStatus.SUCCEEDED ? PaymentStatus.SUCCEEDED : PaymentStatus.PENDING,
+				PaymentStatus.CANCELLING);
+	}
+
+	public void finishCancelling(boolean refunded) {
+		changeStatus(PaymentStatus.CANCELLING, refunded ? PaymentStatus.REFUNDED : PaymentStatus.CANCELLED);
 	}
 
 	private void changeStatus(PaymentStatus expected, PaymentStatus next) {
@@ -104,6 +117,14 @@ public class Payment {
 
 	public String getFailureReason() {
 		return failureReason;
+	}
+
+	public String getCheckoutId() {
+		return checkoutId;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
 	}
 
 }

@@ -9,6 +9,7 @@ public record OrderResponse(
 		UUID id,
 		OrderStatus status,
 		String failureReason,
+		String paymentUrl,
 		List<Item> items,
 		BigDecimal total,
 		Instant createdAt,
@@ -23,8 +24,8 @@ public record OrderResponse(
 				.map(item -> new Item(item.productId(), item.sku(), item.productName(), item.size(), item.unitPrice(),
 						item.quantity(), item.lineTotal()))
 				.toList();
-		return new OrderResponse(order.getId(), order.getStatus(), order.getFailureReason(), items, order.getTotal(),
-				order.getCreatedAt(), order.getUpdatedAt());
+		return new OrderResponse(order.getId(), order.getStatus(), order.getFailureReason(),
+				order.getPaymentUrl(), items, order.getTotal(), order.getCreatedAt(), order.getUpdatedAt());
 	}
 
 }

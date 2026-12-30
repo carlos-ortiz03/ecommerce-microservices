@@ -25,6 +25,7 @@
 		<rest-assured.version>7.0.1</rest-assured.version>
 		<cucumber.version>8.1.0</cucumber.version>
 		<wiremock.version>3.13.3</wiremock.version>
+		<stripe.version>35.0.0</stripe.version>
 		<bucket4j.version>8.24.0</bucket4j.version>
 	</properties>
 
@@ -90,6 +91,11 @@
 				<groupId>com.bucket4j</groupId>
 				<artifactId>bucket4j_jdk17-core</artifactId>
 				<version>${bucket4j.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.stripe</groupId>
+				<artifactId>stripe-java</artifactId>
+				<version>${stripe.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.wiremock</groupId>

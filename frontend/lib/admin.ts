@@ -13,11 +13,12 @@ export type AdminStyle = {
   name: string;
   description: string | null;
   price: number;
+  imageId: string | null;
   version: number;
   sizes: { productId: string; sku: string; size: Size; stock: number; version: number }[];
 };
 
-export type LowStock = Product & { styleId: string };
+export type LowStock = Product;
 
 export const LOW_STOCK = 5;
 export const LOW_STOCK_SHOWN = 20;
@@ -64,6 +65,19 @@ export function addSize(styleId: string, size: NewSize): Promise<AdminStyle> {
   return gateway(`/api/styles/${styleId}/sizes`, { login: "required", body: size });
 }
 
-export function updateStock(productId: string, stock: number, version: number): Promise<Product & { version: number }> {
-  return gateway(`/api/products/${productId}`, { login: "required", method: "PUT", body: { stock, version } });
+// Send the same key again only for the same change: the stock then changes once, however often it arrives
+export function changeStock(productId: string, change: number, key: string): Promise<Product> {
+  return gateway(`/api/products/${productId}/stock-changes`, {
+    login: "required",
+    body: { change },
+    headers: { "Idempotency-Key": key },
+  });
+}
+
+export function replacePhoto(styleId: string, photo: Blob): Promise<AdminStyle> {
+  return gateway(`/api/styles/${styleId}/image`, { login: "required", method: "PUT", body: photo });
+}
+
+export function deletePhoto(styleId: string): Promise<AdminStyle> {
+  return gateway(`/api/styles/${styleId}/image`, { login: "required", method: "DELETE" });
 }

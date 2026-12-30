@@ -5,6 +5,8 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
+    /* The same in light and dark mode, so black and white shirts both stay visible */
+    --color-picture: #ecebe8;
     --font-heading: var(--font-sans);
     --font-sans: var(--font-sans);
     --color-sidebar-ring: var(--sidebar-ring);

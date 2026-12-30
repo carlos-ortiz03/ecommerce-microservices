@@ -13,7 +13,7 @@ An online shirt shop: six small backend services built with Java 21 and Spring B
 | notification-service | 8084 | Notifications triggered by events |
 | auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
 
-The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie.
+The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie. A Content Security Policy blocks scripts that the shop didn't send itself. Pages are rendered on the server, and each shirt has its own page with a link preview.
 
 Each service has its own PostgreSQL database and never reads another's.
 
@@ -76,7 +76,9 @@ Then run `docker compose up -d payment-service`. Live keys are refused. Pay with
 | `GET /api/styles`, `GET /api/styles/{id}`: shirts with their sizes and stock | Anyone |
 | `GET /api/products`, `GET /api/products/{id}`: single sizes, which is what an order contains | Anyone |
 | `POST /api/styles`, `PUT` and `DELETE /api/styles/{id}`, `POST /api/styles/{id}/sizes` | Admins |
-| `PUT /api/products/{id}` (stock), `DELETE /api/products/{id}` | Admins |
+| `PUT /api/styles/{id}/image` (a JPEG or PNG up to 2 MB), `DELETE /api/styles/{id}/image` | Admins |
+| `POST /api/products/{id}/stock-changes`: adds or removes stock, needs an `Idempotency-Key` (a UUID) | Admins |
+| `PUT /api/products/{id}` (sets the counted stock), `DELETE /api/products/{id}` | Admins |
 | `POST /api/users` (sign up) | Anyone |
 | `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |

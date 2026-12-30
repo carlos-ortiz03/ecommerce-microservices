@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDetails, parseNewSizes, parseWholeNumber, textValues } from "./admin-forms.ts";
+import { parseDetails, parseNewSizes, parseStockChange, parseWholeNumber, textValues } from "./admin-forms.ts";
 
 test("details are trimmed and an empty description is left out", () => {
   assert.deepEqual(parseDetails({ name: " Tee ", description: " ", price: "24.99" }), {
@@ -24,6 +24,15 @@ test("an empty stock field is never read as 0", () => {
   for (const stock of [undefined, "", " ", "-1", "1.5", "1e3"]) {
     assert.equal(parseWholeNumber(stock), null);
   }
+});
+
+test("a stock change is added or removed by the button that was used", () => {
+  assert.deepEqual(parseStockChange("20", "add"), { value: 20 });
+  assert.deepEqual(parseStockChange("3", "remove"), { value: -3 });
+  for (const amount of [undefined, "", "0", "-5", "1.5", "1000001"]) {
+    assert.ok("message" in parseStockChange(amount, "add"), amount);
+  }
+  assert.ok("message" in parseStockChange("5", undefined));
 });
 
 test("only the sizes that were filled in are sent", () => {

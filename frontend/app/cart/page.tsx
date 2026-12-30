@@ -3,6 +3,7 @@ import Link from "next/link";
 import { changeQuantity } from "@/app/actions";
 import { CheckoutForm } from "@/components/checkout-form";
 import { LoginLink, ProblemAlert } from "@/components/problem-alert";
+import { ShirtImage } from "@/components/shirt-image";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,8 +65,24 @@ function CartLine({ productId, quantity, product }: Line) {
   const name = product ? nameWithSize(product.name, product.size) : "Shirt no longer sold";
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+      {product && (
+        <ShirtImage
+          name={product.name}
+          styleId={product.styleId}
+          imageId={product.imageId}
+          className="size-16 rounded-lg"
+        />
+      )}
       <div className="min-w-40 flex-1">
-        <p className="font-medium">{name}</p>
+        <p className="font-medium">
+          {product ? (
+            <Link href={`/shirts/${product.styleId}`} className="underline-offset-4 hover:underline">
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+        </p>
         {product && <p className="text-sm text-muted-foreground">{formatMoney(product.price)} each</p>}
         {product && product.stock < quantity && (
           <p className="text-sm text-destructive">

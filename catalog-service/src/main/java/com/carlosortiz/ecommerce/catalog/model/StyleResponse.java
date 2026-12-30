@@ -10,6 +10,7 @@ public record StyleResponse(
 		String name,
 		String description,
 		BigDecimal price,
+		UUID imageId,
 		List<SizeInStock> sizes,
 		long version,
 		Instant createdAt,
@@ -23,8 +24,8 @@ public record StyleResponse(
 				.map(product -> new SizeInStock(product.getId(), product.getSku(), product.getSize(),
 						product.getStock(), product.getVersion()))
 				.toList();
-		return new StyleResponse(style.getId(), style.getName(), style.getDescription(), style.getPrice(), sizes,
-				style.getVersion(), style.getCreatedAt(), style.getUpdatedAt());
+		return new StyleResponse(style.getId(), style.getName(), style.getDescription(), style.getPrice(),
+				style.getImageId(), sizes, style.getVersion(), style.getCreatedAt(), style.getUpdatedAt());
 	}
 
 }

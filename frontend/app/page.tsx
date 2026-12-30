@@ -1,8 +1,9 @@
-import { Shirt } from "lucide-react";
-import { AddToCart } from "@/components/add-to-cart";
+import Link from "next/link";
 import { Pager } from "@/components/pager";
 import { ProblemAlert } from "@/components/problem-alert";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShirtImage } from "@/components/shirt-image";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { describe } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
 import { pageNumber } from "@/lib/page";
@@ -32,21 +33,19 @@ async function StyleList({ page }: { page: number }) {
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {styles.content.map((style) => (
           <li key={style.id}>
-            <Card className="h-full pt-0">
-              <div className="flex aspect-[4/3] items-center justify-center bg-muted text-muted-foreground">
-                <Shirt aria-hidden className="size-24" strokeWidth={1} />
-              </div>
-              <CardHeader>
-                <CardTitle>{style.name}</CardTitle>
-                <CardDescription>{style.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="mt-auto">
-                <span className="text-lg font-semibold">{formatMoney(style.price)}</span>
-              </CardContent>
-              <CardFooter>
-                <AddToCart name={style.name} sizes={style.sizes} />
-              </CardFooter>
-            </Card>
+            <Link href={`/shirts/${style.id}`} className="group block h-full rounded-xl">
+              <Card className="h-full pt-0">
+                <ShirtImage name={style.name} styleId={style.id} imageId={style.imageId} className="aspect-square" />
+                <CardHeader>
+                  <CardTitle className="underline-offset-4 group-hover:underline">{style.name}</CardTitle>
+                  <CardDescription>{style.description}</CardDescription>
+                </CardHeader>
+                <CardContent className="mt-auto flex items-center gap-3">
+                  <span className="text-lg font-semibold">{formatMoney(style.price)}</span>
+                  {style.sizes.every((size) => size.stock === 0) && <Badge variant="secondary">Sold out</Badge>}
+                </CardContent>
+              </Card>
+            </Link>
           </li>
         ))}
       </ul>

@@ -12,6 +12,7 @@ public record ProductResponse(
 		String name,
 		String description,
 		BigDecimal price,
+		UUID imageId,
 		int stock,
 		long version,
 		Instant createdAt,
@@ -20,8 +21,8 @@ public record ProductResponse(
 	public static ProductResponse from(Product product) {
 		Style style = product.getStyle();
 		return new ProductResponse(product.getId(), style.getId(), product.getSku(), product.getSize(),
-				style.getName(), style.getDescription(), style.getPrice(), product.getStock(), product.getVersion(),
-				product.getCreatedAt(), product.getUpdatedAt());
+				style.getName(), style.getDescription(), style.getPrice(), style.getImageId(),
+				product.getStock(), product.getVersion(), product.getCreatedAt(), product.getUpdatedAt());
 	}
 
 }

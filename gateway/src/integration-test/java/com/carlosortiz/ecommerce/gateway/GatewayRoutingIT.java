@@ -47,10 +47,15 @@ class GatewayRoutingIT {
 	static WireMockExtension auth = WireMockExtension.newInstance()
 			.options(wireMockConfig().dynamicPort().http2PlainDisabled(true)).build();
 
+	@RegisterExtension
+	static WireMockExtension payments = WireMockExtension.newInstance()
+			.options(wireMockConfig().dynamicPort().http2PlainDisabled(true)).build();
+
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("CATALOG_SERVICE_URL", catalog::baseUrl);
 		registry.add("ORDER_SERVICE_URL", orders::baseUrl);
+		registry.add("PAYMENT_SERVICE_URL", payments::baseUrl);
 		registry.add("AUTH_SERVICE_URL", auth::baseUrl);
 		registry.add("spring.http.clients.read-timeout", () -> "500ms");
 	}
@@ -101,6 +106,18 @@ class GatewayRoutingIT {
 				.header("Authorization", "Bearer " + TestTokens.valid("ana")).retrieve().body(String.class);
 
 		assertThat(body).isEqualTo("failed orders");
+	}
+
+	@Test
+	void webhooksReachThePaymentServiceWithTheirExactBodyAndSignature() {
+		String body = "{ \"id\":  \"evt_1\" }";
+		payments.stubFor(post("/api/payments/webhook").willReturn(ok()));
+
+		client.post().uri("/api/payments/webhook").header("Stripe-Signature", "t=1,v1=abc")
+				.contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
+
+		payments.verify(postRequestedFor(urlEqualTo("/api/payments/webhook"))
+				.withHeader("Stripe-Signature", equalTo("t=1,v1=abc")).withRequestBody(equalTo(body)));
 	}
 
 	@Test

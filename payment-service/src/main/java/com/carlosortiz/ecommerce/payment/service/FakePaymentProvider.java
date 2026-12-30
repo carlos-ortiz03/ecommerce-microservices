@@ -1,15 +1,17 @@
 package com.carlosortiz.ecommerce.payment.service;
 
 import com.carlosortiz.ecommerce.payment.model.ChargeResult;
+import com.carlosortiz.ecommerce.payment.model.Payment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 @Component
+@ConditionalOnProperty(name = "payment.provider", havingValue = "fake")
 public class FakePaymentProvider implements PaymentProvider {
 
 	private static final Logger log = LoggerFactory.getLogger(FakePaymentProvider.class);
@@ -21,18 +23,25 @@ public class FakePaymentProvider implements PaymentProvider {
 	}
 
 	@Override
-	public ChargeResult charge(UUID orderId, BigDecimal amount) {
-		if (amount.compareTo(declineAbove) > 0) {
-			log.info("Declined {} for order {}", amount, orderId);
-			return ChargeResult.declined("Card declined");
+	public ChargeResult charge(Payment payment) {
+		if (payment.getAmount().compareTo(declineAbove) > 0) {
+			log.info("Declined {} for order {}", payment.getAmount(), payment.getOrderId());
+			return new ChargeResult.Declined("Card declined");
 		}
-		log.info("Charged {} for order {}", amount, orderId);
-		return ChargeResult.success();
+		log.info("Charged {} for order {}", payment.getAmount(), payment.getOrderId());
+		return new ChargeResult.Approved();
 	}
 
 	@Override
-	public void refund(UUID orderId, BigDecimal amount) {
-		log.info("Refunded {} for order {}", amount, orderId);
+	public ChargeResult check(Payment payment) {
+		return payment.getCheckoutId() == null ? charge(payment)
+				: new ChargeResult.Declined("The payment was started with another provider");
+	}
+
+	@Override
+	public boolean refund(Payment payment) {
+		log.info("Refunded {} for order {}", payment.getAmount(), payment.getOrderId());
+		return true;
 	}
 
 }

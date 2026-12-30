@@ -38,6 +38,7 @@ class GatewaySecurityIT {
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("CATALOG_SERVICE_URL", services::baseUrl);
 		registry.add("ORDER_SERVICE_URL", services::baseUrl);
+		registry.add("PAYMENT_SERVICE_URL", services::baseUrl);
 		registry.add("AUTH_SERVICE_URL", services::baseUrl);
 	}
 
@@ -62,6 +63,13 @@ class GatewaySecurityIT {
 		assertThat(call(HttpMethod.GET, "/api/products/1", null).getBody()).isEqualTo("reached");
 		assertThat(call(HttpMethod.GET, "/login/oauth2/code/google", null).getStatusCode().value()).isNotEqualTo(401);
 		assertThat(call(HttpMethod.POST, "/api/users", null).getBody()).isEqualTo("reached");
+	}
+
+	@Test
+	void onlyPostingToTheWebhookNeedsNoToken() {
+		assertThat(call(HttpMethod.POST, "/api/payments/webhook", null).getBody()).isEqualTo("reached");
+		assertRejected("reading the webhook", call(HttpMethod.GET, "/api/payments/webhook", null));
+		assertRejected("other payment paths", call(HttpMethod.POST, "/api/payments", null));
 	}
 
 	@Test

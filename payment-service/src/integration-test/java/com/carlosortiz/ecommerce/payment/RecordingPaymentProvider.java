@@ -1,6 +1,7 @@
 package com.carlosortiz.ecommerce.payment;
 
 import com.carlosortiz.ecommerce.payment.model.ChargeResult;
+import com.carlosortiz.ecommerce.payment.model.Payment;
 import com.carlosortiz.ecommerce.payment.service.FakePaymentProvider;
 import com.carlosortiz.ecommerce.payment.service.PaymentProvider;
 import org.springframework.boot.test.context.TestComponent;
@@ -29,15 +30,20 @@ public class RecordingPaymentProvider implements PaymentProvider {
 	}
 
 	@Override
-	public ChargeResult charge(UUID orderId, BigDecimal amount) {
-		charges.add(new Call(orderId, amount));
-		return delegate.charge(orderId, amount);
+	public ChargeResult charge(Payment payment) {
+		charges.add(new Call(payment.getOrderId(), payment.getAmount()));
+		return delegate.charge(payment);
 	}
 
 	@Override
-	public void refund(UUID orderId, BigDecimal amount) {
-		refunds.add(new Call(orderId, amount));
-		delegate.refund(orderId, amount);
+	public ChargeResult check(Payment payment) {
+		return delegate.check(payment);
+	}
+
+	@Override
+	public boolean refund(Payment payment) {
+		refunds.add(new Call(payment.getOrderId(), payment.getAmount()));
+		return delegate.refund(payment);
 	}
 
 	public List<Call> chargesFor(UUID orderId) {

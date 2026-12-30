@@ -149,6 +149,15 @@ public class OrderService {
 	}
 
 	@Transactional
+	public void requirePayment(UUID id, String paymentUrl) {
+		Order order = find(id);
+		if (order.getStatus() == OrderStatus.PENDING) {
+			order.requirePayment(paymentUrl);
+			log.info("Order {} is waiting for the customer to pay", id);
+		}
+	}
+
+	@Transactional
 	public void markPaid(UUID id) {
 		Order order = find(id);
 		if (isStillPending(order, OrderStatus.PAID)) {

@@ -11,8 +11,6 @@ import com.carlosortiz.ecommerce.payment.service.PaymentService;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import org.apache.kafka.clients.consumer.Consumer;
-import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,9 +21,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,7 +42,7 @@ public class PaymentSteps {
 
 	private final BigDecimal declineAbove;
 
-	private final JdbcClient jdbc;
+	private final PublishedEvents events;
 
 	private StockReserved event;
 
@@ -59,7 +54,7 @@ public class PaymentSteps {
 		this.provider = provider;
 		this.kafka = kafka;
 		this.consumers = consumers;
-		this.jdbc = jdbc;
+		this.events = new PublishedEvents(consumers, jdbc);
 		this.declineAbove = declineAbove;
 	}
 
@@ -91,14 +86,14 @@ public class PaymentSteps {
 
 	@Then("the result {string} is published once")
 	public void resultIsPublishedOnce(String expected) {
-		assertThat(publishedResults()).singleElement().isInstanceOf(
+		assertThat(events.publishedFor(orderId)).singleElement().isInstanceOf(
 				expected.equals("SUCCEEDED") ? PaymentSucceeded.class : PaymentFailed.class);
 		paymentIsStoredAs(expected);
 	}
 
 	@Then("no result is published")
 	public void noResultIsPublished() {
-		assertThat(publishedResults()).isEmpty();
+		assertThat(events.publishedFor(orderId)).isEmpty();
 	}
 
 	@Then("the payment is stored as {string}")
@@ -140,7 +135,7 @@ public class PaymentSteps {
 	@Then("a successful payment of {bigdecimal} is published on the payments topic")
 	public void successfulPaymentIsPublished(BigDecimal amount) {
 		paymentIsEventuallyStoredAs("SUCCEEDED");
-		assertThat(publishedResults()).containsExactly(new PaymentSucceeded(orderId, amount));
+		assertThat(events.publishedFor(orderId)).containsExactly(new PaymentSucceeded(orderId, amount));
 	}
 
 	@When("an unreadable message {string} arrives on the stock topic")
@@ -153,34 +148,7 @@ public class PaymentSteps {
 		ConsumerFactory<String, String> asText = new DefaultKafkaConsumerFactory<>(
 				consumers.getConfigurationProperties(), new StringDeserializer(), new StringDeserializer());
 		await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(
-				valuesFor(asText, Topics.deadLetter(Topics.STOCK, "payment-service"))).containsExactly(message));
-	}
-
-	private List<Object> publishedResults() {
-		await().atMost(Duration.ofSeconds(30)).until(() -> jdbc
-				.sql("SELECT count(*) FROM outbox_events WHERE record_key = :key").param("key", orderId.toString())
-				.query(Long.class).single() == 0);
-		return valuesFor(consumers, Topics.PAYMENTS);
-	}
-
-	private List<Object> valuesFor(ConsumerFactory<?, ?> factory, String topic) {
-		List<Object> values = new ArrayList<>();
-		try (Consumer<?, ?> consumer = factory.createConsumer("test-" + UUID.randomUUID(), null)) {
-			List<TopicPartition> partitions = consumer.partitionsFor(topic).stream()
-					.map(partition -> new TopicPartition(topic, partition.partition())).toList();
-			consumer.assign(partitions);
-			consumer.seekToBeginning(partitions);
-			Map<TopicPartition, Long> ends = consumer.endOffsets(partitions);
-			await().atMost(Duration.ofSeconds(30)).until(() -> {
-				consumer.poll(Duration.ofMillis(200)).forEach(received -> {
-					if (orderId.toString().equals(received.key())) {
-						values.add(received.value());
-					}
-				});
-				return ends.entrySet().stream().allMatch(end -> consumer.position(end.getKey()) >= end.getValue());
-			});
-		}
-		return values;
+				PublishedEvents.read(asText, Topics.deadLetter(Topics.STOCK, "payment-service"), orderId)).containsExactly(message));
 	}
 
 }

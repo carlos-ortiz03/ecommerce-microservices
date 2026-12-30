@@ -54,7 +54,7 @@ Feature: Paying for an order
   Scenario: Cancelling an order whose charge was interrupted refunds it
     Given a payment of 50.00 was started but its result was never saved
     When the order is cancelled
-    Then the payment is stored as "CANCELLED"
+    Then the payment is stored as "REFUNDED"
     And 50.00 was refunded 1 time
 
   Scenario: Payment results travel over Kafka

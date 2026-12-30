@@ -4,6 +4,7 @@ import com.carlosortiz.ecommerce.contracts.EventHeaders;
 import com.carlosortiz.ecommerce.contracts.OrderCancelled;
 import com.carlosortiz.ecommerce.contracts.OrderCreated;
 import com.carlosortiz.ecommerce.contracts.PaymentFailed;
+import com.carlosortiz.ecommerce.contracts.PaymentRequired;
 import com.carlosortiz.ecommerce.contracts.PaymentSucceeded;
 import com.carlosortiz.ecommerce.contracts.StockRejected;
 import com.carlosortiz.ecommerce.contracts.Topics;
@@ -107,6 +108,19 @@ class CheckoutIT {
 	}
 
 	@Test
+	void theCustomerGetsThePaymentLinkUntilTheOrderIsPaid() {
+		UUID order = checkout(UUID.randomUUID().toString(), productInCatalog());
+
+		send(Topics.PAYMENTS, order, new PaymentRequired(order, "https://pay.example/1"));
+		await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+				assertThat(paymentUrl(order)).isEqualTo("https://pay.example/1"));
+
+		send(Topics.PAYMENTS, order, new PaymentSucceeded(order, new BigDecimal("20.00")));
+		awaitStatus(order, "PAID");
+		assertThat(paymentUrl(order)).isNull();
+	}
+
+	@Test
 	void failedPaymentMarksTheOrderFailed() {
 		UUID order = checkout(UUID.randomUUID().toString(), productInCatalog());
 
@@ -198,6 +212,10 @@ class CheckoutIT {
 		return UUID.fromString(customer().contentType(ContentType.JSON).header("Idempotency-Key", key)
 				.body(Map.of("items", List.of(Map.of("productId", product, "quantity", 2))))
 				.post("/api/orders").then().statusCode(201).extract().path("id"));
+	}
+
+	private String paymentUrl(UUID order) {
+		return customer().get("/api/orders/{id}", order).path("paymentUrl");
 	}
 
 	private void cancel(UUID order) {

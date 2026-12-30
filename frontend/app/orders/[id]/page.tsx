@@ -4,6 +4,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { OrderStatusBadge } from "@/components/order-status";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
 import { isUuid } from "@/lib/cart";
 import { describe, GatewayError } from "@/lib/errors";
 import { formatMoney, formatTime, nameWithSize } from "@/lib/format";
@@ -11,8 +12,10 @@ import { getOrder, type Order } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Order" };
 
-export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
+export default async function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
   const { id } = await params;
+  // Use this only for the wording: anyone can open this address, so it proves nothing about the payment
+  const backFromPaying = (await searchParams).paid === "1";
   if (!isUuid(id)) notFound();
   const order = await getOrder(id).catch((error) => {
     if (error instanceof GatewayError && error.status === 404) notFound();
@@ -33,7 +36,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         {order.id}, placed {formatTime(order.createdAt)}
       </p>
       <div aria-live="polite" className="mb-6">
-        <Outcome order={order} />
+        <Outcome order={order} backFromPaying={backFromPaying} />
       </div>
       {order.status === "PENDING" && <AutoRefresh />}
       <ul className="divide-y border-y">
@@ -51,7 +54,20 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   );
 }
 
-function Outcome({ order }: { order: Order }) {
+function Outcome({ order, backFromPaying }: { order: Order; backFromPaying: boolean }) {
+  if (order.status === "PENDING" && order.paymentUrl && !backFromPaying) {
+    return (
+      <div className="space-y-4">
+        <p className="flex items-center gap-3">
+          <OrderStatusBadge status={order.status} />
+          Your shirts are reserved. Pay now to keep them.
+        </p>
+        <a href={order.paymentUrl} className={buttonVariants({ size: "lg" })}>
+          Pay {formatMoney(order.total)}
+        </a>
+      </div>
+    );
+  }
   if (order.status === "FAILED") {
     return (
       <Alert variant="destructive">
@@ -63,7 +79,7 @@ function Outcome({ order }: { order: Order }) {
   return (
     <p className="flex items-center gap-3">
       <OrderStatusBadge status={order.status} />
-      {order.status === "PENDING" && "Checking the stock and your payment. This page updates by itself."}
+      {order.status === "PENDING" && (backFromPaying ? "Confirming your payment." : "Checking the stock and your payment.") + " This page updates by itself."}
       {order.status === "PAID" && "Thank you, your order is paid."}
       {order.status === "CANCELLED" && "This order was cancelled."}
     </p>

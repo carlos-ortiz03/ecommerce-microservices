@@ -1,13 +1,14 @@
 package com.carlosortiz.ecommerce.payment.model;
 
-public record ChargeResult(boolean approved, String declineReason) {
+public sealed interface ChargeResult {
 
-	public static ChargeResult success() {
-		return new ChargeResult(true, null);
+	record Approved() implements ChargeResult {
 	}
 
-	public static ChargeResult declined(String reason) {
-		return new ChargeResult(false, reason);
+	record Declined(String reason) implements ChargeResult {
+	}
+
+	record WaitingForCustomer(String checkoutId, String paymentUrl) implements ChargeResult {
 	}
 
 }

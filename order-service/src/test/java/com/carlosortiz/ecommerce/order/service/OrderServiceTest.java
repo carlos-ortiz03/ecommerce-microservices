@@ -41,6 +41,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
 
+	private static final UUID CUSTOMER = UUID.randomUUID();
+
 	@Mock
 	private OrderRepository repository;
 
@@ -65,7 +67,7 @@ class OrderServiceTest {
 				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
 		when(repository.saveAndFlush(any(Order.class))).thenAnswer(call -> call.getArgument(0));
 
-		OrderResponse order = service.create("key-1", new CreateOrderRequest(List.of(
+		OrderResponse order = service.create(CUSTOMER, "key-1", new CreateOrderRequest(List.of(
 				new CreateOrderRequest.Item(productId, 1), new CreateOrderRequest.Item(productId, 2))));
 
 		assertThat(order.items()).singleElement()
@@ -81,7 +83,7 @@ class OrderServiceTest {
 		CreateOrderRequest request = new CreateOrderRequest(
 				List.of(new CreateOrderRequest.Item(UUID.randomUUID(), 1)));
 
-		assertThatThrownBy(() -> service.create("key-1", request)).isInstanceOf(CatalogUnavailableException.class);
+		assertThatThrownBy(() -> service.create(CUSTOMER, "key-1", request)).isInstanceOf(CatalogUnavailableException.class);
 		verify(repository, never()).saveAndFlush(any());
 		verifyNoInteractions(outbox);
 	}
@@ -98,7 +100,7 @@ class OrderServiceTest {
 		CreateOrderRequest request = new CreateOrderRequest(List.of(
 				new CreateOrderRequest.Item(UUID.randomUUID(), 1), new CreateOrderRequest.Item(UUID.randomUUID(), 1)));
 
-		assertThatThrownBy(() -> service.create("key-1", request)).isInstanceOf(CatalogUnavailableException.class);
+		assertThatThrownBy(() -> service.create(CUSTOMER, "key-1", request)).isInstanceOf(CatalogUnavailableException.class);
 		verify(catalog, times(1)).getProduct(any());
 		verify(repository, never()).saveAndFlush(any());
 		verifyNoInteractions(outbox);
@@ -107,10 +109,10 @@ class OrderServiceTest {
 	@Test
 	void cancelSavesTheCancelledOrder() {
 		Order order = pendingOrder();
-		when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+		when(repository.findByIdAndCustomerId(order.getId(), CUSTOMER)).thenReturn(Optional.of(order));
 		when(repository.saveAndFlush(order)).thenReturn(order);
 
-		assertThat(service.cancel(order.getId()).status()).isEqualTo(OrderStatus.CANCELLED);
+		assertThat(service.cancel(CUSTOMER, order.getId()).status()).isEqualTo(OrderStatus.CANCELLED);
 		verify(repository).saveAndFlush(order);
 		verify(outbox).publish(Topics.ORDERS, order.getId(), new OrderCancelled(order.getId()));
 	}
@@ -119,9 +121,9 @@ class OrderServiceTest {
 	void paidOrderCannotBeCancelled() {
 		Order order = pendingOrder();
 		order.markPaid();
-		when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+		when(repository.findByIdAndCustomerId(order.getId(), CUSTOMER)).thenReturn(Optional.of(order));
 
-		assertThatThrownBy(() -> service.cancel(order.getId()))
+		assertThatThrownBy(() -> service.cancel(CUSTOMER, order.getId()))
 				.isInstanceOf(InvalidOrderTransitionException.class)
 				.hasMessageContaining("PAID");
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
@@ -132,9 +134,9 @@ class OrderServiceTest {
 	@Test
 	void unknownOrderIsReported() {
 		UUID id = UUID.randomUUID();
-		when(repository.findById(id)).thenReturn(Optional.empty());
+		when(repository.findByIdAndCustomerId(id, CUSTOMER)).thenReturn(Optional.empty());
 
-		assertThatThrownBy(() -> service.get(id)).isInstanceOf(OrderNotFoundException.class);
+		assertThatThrownBy(() -> service.get(CUSTOMER, id)).isInstanceOf(OrderNotFoundException.class);
 	}
 
 	@Test
@@ -143,7 +145,7 @@ class OrderServiceTest {
 		when(catalog.getProduct(productId))
 				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
 
-		OrderResponse order = service.create("key-1", requestFor(productId, 2));
+		OrderResponse order = service.create(CUSTOMER, "key-1", requestFor(productId, 2));
 
 		verify(outbox).publish(Topics.ORDERS, order.id(), new OrderCreated(order.id(), new BigDecimal("9.00"),
 				List.of(new OrderCreated.Item(productId, 2))));
@@ -152,9 +154,9 @@ class OrderServiceTest {
 	@Test
 	void repeatedKeyReturnsTheFirstOrderWithoutASecondCheckout() {
 		Order first = pendingOrder();
-		when(repository.findByIdempotencyKey("key-1")).thenReturn(Optional.of(first));
+		when(repository.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.of(first));
 
-		OrderResponse repeated = service.create("key-1", requestFor(first.getItems().getFirst().productId(), 1));
+		OrderResponse repeated = service.create(CUSTOMER, "key-1", requestFor(first.getItems().getFirst().productId(), 1));
 
 		assertThat(repeated.id()).isEqualTo(first.getId());
 		verify(repository, never()).saveAndFlush(any());
@@ -165,23 +167,23 @@ class OrderServiceTest {
 	void simultaneousRequestThatLosesTheRaceReturnsTheWinnersOrder() {
 		Order winner = pendingOrder();
 		UUID productId = winner.getItems().getFirst().productId();
-		when(repository.findByIdempotencyKey("key-1")).thenReturn(Optional.empty(), Optional.of(winner));
+		when(repository.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.empty(), Optional.of(winner));
 		when(catalog.getProduct(productId))
 				.thenReturn(new CatalogProduct(productId, "MUG", "Mug", new BigDecimal("4.50")));
 		when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate key"));
 
-		assertThat(service.create("key-1", requestFor(productId, 1)).id()).isEqualTo(winner.getId());
+		assertThat(service.create(CUSTOMER, "key-1", requestFor(productId, 1)).id()).isEqualTo(winner.getId());
 		verifyNoInteractions(outbox);
 	}
 
 	@Test
 	void repeatedKeyWithDifferentItemsIsRejected() {
 		Order first = pendingOrder();
-		when(repository.findByIdempotencyKey("key-1")).thenReturn(Optional.of(first));
+		when(repository.findByCustomerIdAndIdempotencyKey(CUSTOMER, "key-1")).thenReturn(Optional.of(first));
 
 		CreateOrderRequest different = requestFor(first.getItems().getFirst().productId(), 2);
 
-		assertThatThrownBy(() -> service.create("key-1", different))
+		assertThatThrownBy(() -> service.create(CUSTOMER, "key-1", different))
 				.isInstanceOf(IdempotencyKeyReusedException.class);
 	}
 
@@ -202,7 +204,7 @@ class OrderServiceTest {
 	}
 
 	private static Order pendingOrder() {
-		return new Order("key-1", List.of(new OrderItem(UUID.randomUUID(), "MUG", "Mug", new BigDecimal("4.50"), 1)));
+		return new Order(CUSTOMER, "key-1", List.of(new OrderItem(UUID.randomUUID(), "MUG", "Mug", new BigDecimal("4.50"), 1)));
 	}
 
 }

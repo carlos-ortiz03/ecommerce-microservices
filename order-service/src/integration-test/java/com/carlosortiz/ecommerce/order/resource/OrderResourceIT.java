@@ -1,6 +1,7 @@
 package com.carlosortiz.ecommerce.order.resource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.carlosortiz.ecommerce.order.TestTokens;
 import com.carlosortiz.ecommerce.order.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.order.repository.OrderRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -18,6 +19,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +33,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
@@ -47,6 +51,7 @@ class OrderResourceIT {
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("catalog.base-url", catalog::baseUrl);
+		registry.add("AUTH_SERVICE_URL", catalog::baseUrl);
 		registry.add("spring.http.clients.read-timeout", () -> "500ms");
 	}
 
@@ -61,11 +66,20 @@ class OrderResourceIT {
 
 	private RequestSpecification api;
 
+	private RequestSpecification otherCustomer;
+
 	@BeforeEach
 	void setUp() {
 		breakers.circuitBreaker("catalog").reset();
-		api = new RequestSpecBuilder().setPort(port).setBasePath("/api/orders")
+		TestTokens.publishKeys(catalog);
+		api = loggedInAs(UUID.randomUUID());
+		otherCustomer = loggedInAs(UUID.randomUUID());
+	}
+
+	private RequestSpecification loggedInAs(UUID customer) {
+		return new RequestSpecBuilder().setPort(port).setBasePath("/api/orders")
 				.setContentType(ContentType.JSON)
+				.addHeader("Authorization", "Bearer " + TestTokens.of(customer))
 				.addFilter((request, response, context) -> {
 					if (!request.getHeaders().hasHeaderWithName("Idempotency-Key")) {
 						request.header("Idempotency-Key", UUID.randomUUID().toString());
@@ -249,13 +263,92 @@ class OrderResourceIT {
 	void missingOrInvalidIdempotencyKeyIsAClientError() {
 		Map<String, Object> body = Map.of("items", List.of(line(UUID.randomUUID(), 1)));
 
-		given().port(port).contentType(ContentType.JSON).body(body).post("/api/orders").then()
+		given().port(port).auth().oauth2(TestTokens.of(UUID.randomUUID()))
+				.contentType(ContentType.JSON).body(body).post("/api/orders").then()
 				.statusCode(400)
 				.contentType("application/problem+json")
 				.body("detail", containsString("Idempotency-Key"));
 		checkout(" ", line(UUID.randomUUID(), 1)).statusCode(400).body("errors", hasKey("Idempotency-Key"));
 		checkout("k".repeat(101), line(UUID.randomUUID(), 1)).statusCode(400)
 				.body("errors", hasKey("Idempotency-Key"));
+	}
+
+	@Test
+	void anotherCustomersOrderLooksLikeItDoesNotExist() {
+		String id = createOrder(productInCatalog("MUG", "10.00"));
+		String detail = "Order " + id + " not found";
+
+		given(otherCustomer).get("/{id}", id).then().statusCode(404)
+				.contentType("application/problem+json").body("detail", equalTo(detail));
+		given(otherCustomer).post("/{id}/cancel", id).then().statusCode(404)
+				.contentType("application/problem+json").body("detail", equalTo(detail));
+
+		given(api).get("/{id}", id).then().statusCode(200).body("status", equalTo("PENDING"));
+	}
+
+	@Test
+	void sameIdempotencyKeyFromAnotherCustomerCreatesTheirOwnOrder() {
+		UUID mug = productInCatalog("MUG", "10.00");
+		String key = UUID.randomUUID().toString();
+		String first = checkout(key, line(mug, 1)).statusCode(201).extract().path("id");
+
+		String second = given(otherCustomer).header("Idempotency-Key", key)
+				.body(Map.of("items", List.of(line(mug, 1)))).post().then()
+				.statusCode(201).extract().path("id");
+
+		assertThat(second).isNotEqualTo(first);
+		given(otherCustomer).get("/{id}", second).then().statusCode(200);
+		given(api).get("/{id}", second).then().statusCode(404);
+	}
+
+	@Test
+	void listShowsOnlyTheCustomersOwnOrdersNewestFirst() {
+		UUID mug = productInCatalog("MUG", "10.00");
+		String oldest = createOrder(mug);
+		String middle = createOrder(mug);
+		String newest = createOrder(mug);
+		given(otherCustomer).body(Map.of("items", List.of(line(mug, 1)))).post().then().statusCode(201);
+
+		given(api).get().then().statusCode(200)
+				.body("content.id", contains(newest, middle, oldest))
+				.body("content[0].items[0].sku", equalTo("MUG"))
+				.body("page.totalElements", equalTo(3));
+		given(api).queryParam("size", 2).queryParam("page", 1).get().then().statusCode(200)
+				.body("content.id", contains(oldest))
+				.body("page.totalPages", equalTo(2));
+		given(loggedInAs(UUID.randomUUID())).get().then().statusCode(200).body("content", hasSize(0));
+	}
+
+	@Test
+	void invalidPagesAreClientErrors() {
+		given(api).queryParam("page", -1).get().then().statusCode(400).body("errors", hasKey("page"));
+		given(api).queryParam("page", Integer.MAX_VALUE).get().then().statusCode(400).body("errors", hasKey("page"));
+		given(api).queryParam("size", 0).get().then().statusCode(400).body("errors", hasKey("size"));
+		given(api).queryParam("size", 101).get().then().statusCode(400).body("errors", hasKey("size"));
+		given(api).queryParam("size", "many").get().then().statusCode(400);
+	}
+
+	@Test
+	void everyOrderRequestNeedsAValidToken() {
+		given().port(port).get("/api/orders").then().statusCode(401)
+				.header("WWW-Authenticate", containsString("Bearer"))
+				.contentType("application/problem+json");
+
+		List<String> rejected = List.of("not-a-token", TestTokens.signedByAnotherKey(),
+				TestTokens.with(claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(300)))),
+				TestTokens.with(claims -> claims.issuer("http://somewhere-else")),
+				TestTokens.with(claims -> claims.audience("web-app")),
+				TestTokens.with(claims -> claims.subject("not-a-user-id")),
+				TestTokens.with(claims -> claims.subject(null)));
+		for (String token : rejected) {
+			given().port(port).auth().oauth2(token).get("/api/orders").then()
+					.statusCode(401).contentType("application/problem+json");
+		}
+	}
+
+	@Test
+	void healthNeedsNoToken() {
+		given().port(port).get("/actuator/health").then().statusCode(200);
 	}
 
 	private ValidatableResponse checkout(String key, Map<String, Object> line) {

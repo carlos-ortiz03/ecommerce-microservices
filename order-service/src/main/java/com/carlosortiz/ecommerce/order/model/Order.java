@@ -14,6 +14,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,7 +29,10 @@ public class Order {
 	@Id
 	private UUID id;
 
-	@Column(name = "idempotency_key", nullable = false, updatable = false, unique = true, length = 100)
+	@Column(name = "customer_id", nullable = false, updatable = false)
+	private UUID customerId;
+
+	@Column(name = "idempotency_key", nullable = false, updatable = false, length = 100)
 	private String idempotencyKey;
 
 	@Enumerated(EnumType.STRING)
@@ -39,6 +43,7 @@ public class Order {
 	private BigDecimal total;
 
 	@ElementCollection
+	@BatchSize(size = 100)
 	@CollectionTable(name = "order_items", joinColumns = @JoinColumn(name = "order_id"))
 	@OrderColumn(name = "line_number")
 	private List<OrderItem> items = new ArrayList<>();
@@ -55,11 +60,12 @@ public class Order {
 	protected Order() {
 	}
 
-	public Order(String idempotencyKey, List<OrderItem> items) {
+	public Order(UUID customerId, String idempotencyKey, List<OrderItem> items) {
 		if (items.isEmpty()) {
 			throw new IllegalArgumentException("An order needs at least one item");
 		}
 		this.id = UUID.randomUUID();
+		this.customerId = customerId;
 		this.idempotencyKey = idempotencyKey;
 		this.status = OrderStatus.PENDING;
 		this.items.addAll(items);

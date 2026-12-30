@@ -66,6 +66,7 @@ services:
       <<: *service-environment
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders
       CATALOG_BASE_URL: http://catalog-service:8081
+      AUTH_SERVICE_URL: http://auth-service:8085
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/actuator/health"]

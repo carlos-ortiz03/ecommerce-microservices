@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -66,6 +69,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(OptimisticLockingFailureException.class)
 	ProblemDetail handleOptimisticLock(OptimisticLockingFailureException ex) {
 		return problem(HttpStatus.CONFLICT, "The product was modified concurrently; reload and retry");
+	}
+
+	@ExceptionHandler(AuthenticationException.class)
+	ProblemDetail handleNotLoggedIn(AuthenticationException ex) {
+		return problem(HttpStatus.UNAUTHORIZED, "A valid access token is required");
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	ProblemDetail handleNotAllowed(AccessDeniedException ex) {
+		return problem(HttpStatus.FORBIDDEN, "Only an admin can do this");
+	}
+
+	@ExceptionHandler(AuthenticationServiceException.class)
+	ProblemDetail handleAuthServiceUnavailable(AuthenticationServiceException ex) {
+		log.warn("Could not get the keys to check a token", ex);
+		return problem(HttpStatus.SERVICE_UNAVAILABLE, "Logins can't be checked right now; try again later");
 	}
 
 	// Unexpected errors: log the details, never return them to the client

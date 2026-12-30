@@ -13,7 +13,7 @@ E-commerce backend built as Spring Boot microservices.
 | Service | Port | Owns |
 |---|---|---|
 | gateway | 8080 | routing, token checks, rate limits |
-| catalog-service | 8081 | products, prices, stock |
+| catalog-service | 8081 | products, prices, stock; anyone can read them, only admins change them |
 | order-service | 8082 | orders; coordinates checkout through Kafka |
 | payment-service | 8083 | payments (fake provider first) |
 | notification-service | 8084 | emails/logs triggered by events |

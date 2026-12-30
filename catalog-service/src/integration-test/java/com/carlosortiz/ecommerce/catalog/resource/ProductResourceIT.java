@@ -1,9 +1,12 @@
 package com.carlosortiz.ecommerce.catalog.resource;
 
+import com.carlosortiz.ecommerce.catalog.TestTokens;
 import com.carlosortiz.ecommerce.catalog.TestcontainersConfiguration;
 import com.carlosortiz.ecommerce.catalog.model.ProductResponse;
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -11,6 +14,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
@@ -19,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Import(TestcontainersConfiguration.class)
@@ -29,14 +35,36 @@ class ProductResourceIT {
 			new ParameterizedTypeReference<>() {
 			};
 
+	@RegisterExtension
+	static WireMockExtension auth = WireMockExtension.newInstance()
+			.options(wireMockConfig().dynamicPort())
+			.build();
+
+	@DynamicPropertySource
+	static void properties(DynamicPropertyRegistry registry) {
+		registry.add("AUTH_SERVICE_URL", auth::baseUrl);
+	}
+
 	@LocalServerPort
 	private int port;
 
 	private RestClient client;
 
+	private RestClient visitor;
+
 	@BeforeEach
 	void setUp() {
-		client = RestClient.builder()
+		TestTokens.publishKeys(auth);
+		visitor = visitor();
+		client = loggedIn(TestTokens.withRole("ADMIN"));
+	}
+
+	private RestClient loggedIn(String token) {
+		return visitor.mutate().defaultHeaders(headers -> headers.setBearerAuth(token)).build();
+	}
+
+	private RestClient visitor() {
+		return RestClient.builder()
 				.baseUrl("http://localhost:" + port + "/api/products")
 				.defaultStatusHandler(status -> true, (request, response) -> {
 				})
@@ -196,6 +224,51 @@ class ProductResourceIT {
 				.isEqualTo(HttpStatus.BAD_REQUEST);
 		assertThat(client.get().uri("?page=2000000000&size=2000").retrieve().toEntity(JSON_OBJECT).getStatusCode())
 				.isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void anyoneCanReadProducts() {
+		UUID id = create(uniqueSku(), "1.00", 1).getBody().id();
+
+		assertThat(visitor.get().retrieve().toBodilessEntity().getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(visitor.get().uri("/{id}", id).retrieve().toBodilessEntity().getStatusCode())
+				.isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void customersCannotChangeProducts() {
+		assertChangesAreRejected(loggedIn(TestTokens.withRole("CUSTOMER")), HttpStatus.FORBIDDEN);
+		assertChangesAreRejected(loggedIn(TestTokens.with(claims -> { })), HttpStatus.FORBIDDEN);
+	}
+
+	@Test
+	void changesWithoutAValidTokenAreRejected() {
+		assertChangesAreRejected(visitor, HttpStatus.UNAUTHORIZED);
+		assertChangesAreRejected(loggedIn(TestTokens.signedByAnotherKey()), HttpStatus.UNAUTHORIZED);
+		assertChangesAreRejected(loggedIn(TestTokens.with(claims -> claims.audience("web-app")
+				.claim("roles", List.of("ADMIN")))), HttpStatus.UNAUTHORIZED);
+	}
+
+	private void assertChangesAreRejected(RestClient caller, HttpStatus expected) {
+		ProductResponse product = create(uniqueSku(), "1.00", 1).getBody();
+		String newSku = uniqueSku();
+
+		List<ResponseEntity<Map<String, Object>>> responses = List.of(
+				caller.post().contentType(MediaType.APPLICATION_JSON)
+						.body(Map.of("sku", newSku, "name", "Mug", "price", BigDecimal.ONE, "stock", 1))
+						.retrieve().toEntity(JSON_OBJECT),
+				caller.put().uri("/{id}", product.id()).contentType(MediaType.APPLICATION_JSON)
+						.body(Map.of("name", "Changed", "price", BigDecimal.TEN, "stock", 9, "version", product.version()))
+						.retrieve().toEntity(JSON_OBJECT),
+				caller.delete().uri("/{id}", product.id()).retrieve().toEntity(JSON_OBJECT));
+
+		assertThat(responses).allSatisfy(response -> {
+			assertThat(response.getStatusCode()).isEqualTo(expected);
+			assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+			assertThat(response.getHeaders().getFirst("WWW-Authenticate")).startsWith("Bearer");
+		});
+		assertThat(visitor.get().uri("/{id}", product.id()).retrieve().body(ProductResponse.class)).isEqualTo(product);
+		assertThat(create(newSku, "1.00", 1).getStatusCode()).isEqualTo(HttpStatus.CREATED);
 	}
 
 	private ResponseEntity<Map<String, Object>> update(UUID id, int stock, long version) {

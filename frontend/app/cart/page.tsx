@@ -3,7 +3,7 @@ import Link from "next/link";
 import { changeQuantity } from "@/app/actions";
 import { CheckoutForm } from "@/components/checkout-form";
 import { LoginLink, ProblemAlert } from "@/components/problem-alert";
-import { ShirtPicture } from "@/components/shirt-picture";
+import { ShirtImage } from "@/components/shirt-image";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,9 +66,12 @@ function CartLine({ productId, quantity, product }: Line) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
       {product && (
-        <div className="flex size-16 items-center justify-center rounded-lg bg-picture">
-          <ShirtPicture name={product.name} className="size-14" />
-        </div>
+        <ShirtImage
+          name={product.name}
+          styleId={product.styleId}
+          imageId={product.imageId}
+          className="size-16 rounded-lg"
+        />
       )}
       <div className="min-w-40 flex-1">
         <p className="font-medium">

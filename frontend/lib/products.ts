@@ -8,13 +8,14 @@ import { currentEmail } from "./session";
 import type { Size } from "./sizes";
 
 // One size of a style: this is what goes into a cart or an order
-export type Product = { id: string; styleId: string; sku: string; size: Size; name: string; price: number; stock: number };
+export type Product = { id: string; styleId: string; sku: string; size: Size; name: string; price: number; imageId: string | null; stock: number };
 
 export type Style = {
   id: string;
   name: string;
   description: string | null;
   price: number;
+  imageId: string | null;
   sizes: { productId: string; size: Size; stock: number }[];
   updatedAt: string;
 };

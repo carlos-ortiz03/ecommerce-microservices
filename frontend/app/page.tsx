@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AddToCart } from "@/components/add-to-cart";
 import { Pager } from "@/components/pager";
 import { ProblemAlert } from "@/components/problem-alert";
-import { ShirtPicture } from "@/components/shirt-picture";
+import { ShirtImage } from "@/components/shirt-image";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { describe } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -38,9 +38,8 @@ async function StyleList({ page }: { page: number }) {
                 href={`/shirts/${style.id}`}
                 tabIndex={-1}
                 aria-hidden="true"
-                className="flex aspect-[4/3] items-center justify-center bg-picture"
               >
-                <ShirtPicture name={style.name} className="h-5/6" />
+                <ShirtImage name={style.name} styleId={style.id} imageId={style.imageId} className="aspect-square" />
               </Link>
               <CardHeader>
                 <CardTitle>

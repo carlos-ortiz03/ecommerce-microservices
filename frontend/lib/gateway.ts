@@ -9,7 +9,8 @@ const TIMEOUT_MS = 12_000;
 
 type Options = {
   login?: "none" | "optional" | "required";
-  method?: "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  // A Blob is sent as it is, anything else as JSON
   body?: unknown;
   headers?: Record<string, string>;
 };
@@ -18,17 +19,17 @@ type Options = {
 export async function gateway<T>(path: `/api/${string}`, options: Options = {}): Promise<T> {
   // Keep this first: it stops the build from saving one answer and showing it to everyone
   await connection();
-  const { login = "none", method = "POST", body, headers } = options;
+  const { login = "none", method = options.body === undefined ? "GET" : "POST", body, headers } = options;
   const token = login === "none" ? null : await accessToken();
   if (login === "required" && !token) {
     throw new GatewayError(401, "Not logged in");
   }
   const response = await send(path, {
-    method: body === undefined ? "GET" : method,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    method,
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     headers: {
       Accept: "application/json",
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(body === undefined ? {} : { "Content-Type": body instanceof Blob ? body.type : "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
@@ -42,6 +43,15 @@ export async function gateway<T>(path: `/api/${string}`, options: Options = {}):
     throw new GatewayError(502, "The gateway's answer could not be read");
   }
   return answer;
+}
+
+export type GatewayImage = { content: ArrayBuffer; type: string };
+
+export async function gatewayImage(path: `/api/${string}`): Promise<GatewayImage> {
+  await connection();
+  const response = await send(path, {});
+  if (!response.ok) throw new GatewayError(response.status, response.statusText);
+  return { content: await response.arrayBuffer(), type: response.headers.get("Content-Type") ?? "" };
 }
 
 async function send(path: string, init: RequestInit): Promise<Response> {

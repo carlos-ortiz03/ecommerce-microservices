@@ -1,13 +1,20 @@
 import { ImageResponse } from "next/og";
+import type { GatewayImage } from "@/lib/gateway";
 import { ShirtPicture } from "./shirt-picture";
 
 export const PREVIEW_SIZE = { width: 1200, height: 630 };
 
-export function previewImage({ picture, title, detail }: { picture: string; title: string; detail: string }) {
+type Preview = { picture: string; photo?: GatewayImage | null; title: string; detail: string };
+
+export function previewImage({ picture, photo, title, detail }: Preview) {
   return new ImageResponse(
     <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", background: "#ffffff" }}>
       <div style={{ width: 520, height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#ecebe8" }}>
-        <ShirtPicture name={picture} size={440} />
+        {photo ? (
+          <img src={dataUrl(photo)} alt="" width={520} height={630} style={{ objectFit: "cover" }} />
+        ) : (
+          <ShirtPicture name={picture} size={440} />
+        )}
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: 60, color: "#18181b" }}>
         <div style={{ fontSize: 30, color: "#71717a" }}>Shirt Shop</div>
@@ -17,4 +24,8 @@ export function previewImage({ picture, title, detail }: { picture: string; titl
     </div>,
     PREVIEW_SIZE,
   );
+}
+
+function dataUrl({ content, type }: GatewayImage): string {
+  return `data:${type};base64,${Buffer.from(content).toString("base64")}`;
 }

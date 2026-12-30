@@ -1,5 +1,6 @@
 package com.carlosortiz.ecommerce.catalog.model;
 
+import com.carlosortiz.ecommerce.catalog.exception.InvalidStockChangeException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -60,6 +61,14 @@ public class Product {
 
 	public void setStock(int stock) {
 		this.stock = stock;
+	}
+
+	public void changeStock(int change) {
+		long changed = (long) stock + change;
+		if (changed < 0 || changed > Integer.MAX_VALUE) {
+			throw new InvalidStockChangeException(stock, change);
+		}
+		stock = (int) changed;
 	}
 
 	public boolean hasStock(int quantity) {

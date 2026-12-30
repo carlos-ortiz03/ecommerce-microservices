@@ -25,6 +25,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,6 +125,66 @@ class ProductResourceIT {
 	}
 
 	@Test
+	void stockIsAddedAndRemovedFromWhateverIsThere() {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+
+		assertThat(changeStock(id, 20, UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(changeStock(id, -3, UUID.randomUUID()).getBody()).containsEntry("stock", 22);
+
+		assertThat(read(id).stock()).isEqualTo(22);
+	}
+
+	@Test
+	void aRepeatedStockChangeIsAppliedOnce() {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+		UUID key = UUID.randomUUID();
+
+		changeStock(id, 20, key);
+		ResponseEntity<Map<String, Object>> repeated = changeStock(id, 20, key);
+
+		assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(repeated.getBody()).containsEntry("stock", 25);
+		assertThat(changeStock(id, 30, key).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(read(id).stock()).isEqualTo(25);
+	}
+
+	@Test
+	void stockChangesAtTheSameMomentAllCount() {
+		UUID id = create(uniqueSku(), "10.00", 0).getBody().id();
+
+		try (ExecutorService callers = Executors.newFixedThreadPool(8)) {
+			for (int i = 0; i < 20; i++) {
+				callers.submit(() -> changeStock(id, 1, UUID.randomUUID()));
+			}
+		}
+
+		assertThat(read(id).stock()).isEqualTo(20);
+	}
+
+	@Test
+	void moreStockThanThereIsCannotBeRemoved() {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+
+		ResponseEntity<Map<String, Object>> response = changeStock(id, -6, UUID.randomUUID());
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+		assertThat(response.getBody()).containsEntry("detail", "Only 5 in stock, so 6 can't be removed");
+		assertThat(read(id).stock()).isEqualTo(5);
+	}
+
+	@Test
+	void stockChangesNeedAnAmountAKeyAndAnExistingProduct() {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+
+		assertThat(changeStock(id, 0, UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(changeStock(UUID.randomUUID(), 1, UUID.randomUUID()).getStatusCode())
+				.isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(client.post().uri("/{id}/stock-changes", id).contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("change", 1)).retrieve().toEntity(JSON_OBJECT).getStatusCode())
+				.isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
 	@SuppressWarnings("unchecked")
 	void listReturnsAPageContainingCreatedProducts() {
 		String sku = uniqueSku();
@@ -189,6 +251,9 @@ class ProductResourceIT {
 				caller.put().uri("/{id}", product.id()).contentType(MediaType.APPLICATION_JSON)
 						.body(Map.of("stock", 9, "version", product.version()))
 						.retrieve().toEntity(JSON_OBJECT),
+				caller.post().uri("/{id}/stock-changes", product.id()).contentType(MediaType.APPLICATION_JSON)
+						.header("Idempotency-Key", UUID.randomUUID().toString()).body(Map.of("change", 9))
+						.retrieve().toEntity(JSON_OBJECT),
 				caller.delete().uri("/{id}", product.id()).retrieve().toEntity(JSON_OBJECT));
 
 		assertThat(responses).allSatisfy(response -> {
@@ -207,6 +272,14 @@ class ProductResourceIT {
 		return client.put().uri("/{id}", id)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(Map.of("stock", stock, "version", version))
+				.retrieve().toEntity(JSON_OBJECT);
+	}
+
+	private ResponseEntity<Map<String, Object>> changeStock(UUID id, int change, UUID key) {
+		return client.post().uri("/{id}/stock-changes", id)
+				.header("Idempotency-Key", key.toString())
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("change", change))
 				.retrieve().toEntity(JSON_OBJECT);
 	}
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToCart } from "@/components/add-to-cart";
 import { ProblemAlert } from "@/components/problem-alert";
-import { ShirtPicture } from "@/components/shirt-picture";
+import { ShirtImage } from "@/components/shirt-image";
 import { APP_URL } from "@/lib/config";
 import { describe, GatewayError } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -44,9 +44,12 @@ export default async function ShirtPage({ params }: PageProps<"/shirts/[id]">) {
         All shirts
       </Link>
       <div className="mt-4 grid gap-8 md:grid-cols-2">
-        <div className="flex aspect-square items-center justify-center rounded-xl bg-picture">
-          <ShirtPicture name={style.name} className="size-4/5" />
-        </div>
+        <ShirtImage
+          name={style.name}
+          styleId={style.id}
+          imageId={style.imageId}
+          className="aspect-square rounded-xl"
+        />
         <div className="space-y-5">
           <h1 className="text-3xl font-semibold tracking-tight">{style.name}</h1>
           <p className="text-2xl">{formatMoney(style.price)}</p>

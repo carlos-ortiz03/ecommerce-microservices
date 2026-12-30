@@ -30,6 +30,15 @@ export function parseWholeNumber(value: string | undefined): number | null {
   return /^\d{1,9}$/.test(text) ? Number(text) : null;
 }
 
+export function parseStockChange(amount: string | undefined, direction: string | undefined): Parsed<number> {
+  const count = parseWholeNumber(amount);
+  if (count === null || count === 0 || count > 1_000_000) {
+    return { message: "Enter how many to add or remove, as a whole number from 1 to 1,000,000." };
+  }
+  if (direction !== "add" && direction !== "remove") return { message: "Choose Add or Remove." };
+  return { value: direction === "add" ? count : -count };
+}
+
 export function parseNewSize(size: Size, sku: string | undefined, stock: string | undefined): Parsed<NewSize> {
   const code = sku?.trim().toUpperCase();
   if (!code) return { message: `Size ${size} needs a SKU.` };

@@ -76,7 +76,9 @@ Then run `docker compose up -d payment-service`. Live keys are refused. Pay with
 | `GET /api/styles`, `GET /api/styles/{id}`: shirts with their sizes and stock | Anyone |
 | `GET /api/products`, `GET /api/products/{id}`: single sizes, which is what an order contains | Anyone |
 | `POST /api/styles`, `PUT` and `DELETE /api/styles/{id}`, `POST /api/styles/{id}/sizes` | Admins |
-| `PUT /api/products/{id}` (stock), `DELETE /api/products/{id}` | Admins |
+| `PUT /api/styles/{id}/image` (a JPEG or PNG up to 2 MB), `DELETE /api/styles/{id}/image` | Admins |
+| `POST /api/products/{id}/stock-changes`: adds or removes stock, needs an `Idempotency-Key` (a UUID) | Admins |
+| `PUT /api/products/{id}` (sets the counted stock), `DELETE /api/products/{id}` | Admins |
 | `POST /api/users` (sign up) | Anyone |
 | `POST /api/orders` (needs an `Idempotency-Key` header) | Logged-in customers |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | The customer who placed the order |

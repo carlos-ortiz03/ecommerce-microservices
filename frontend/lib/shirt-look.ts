@@ -20,7 +20,7 @@ const COLORS: Record<string, string> = {
   indigo: "#46597f",
 };
 
-// There are no photos, so the drawing follows the name, like "Oxford Button-Down, Blue"
+// Shown until a shirt has a photo. The drawing follows the name, like "Oxford Button-Down, Blue"
 export function shirtLook(name: string): ShirtLook {
   const words: string[] = name.toLowerCase().match(/[a-z]+/g) ?? [];
   const has = (...options: string[]) => options.some((option) => words.includes(option));

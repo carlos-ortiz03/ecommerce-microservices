@@ -7,18 +7,21 @@ import { fitInside } from "@/lib/photo";
 // Redraws the chosen photo before it is sent: smaller, and without hidden data such as where it was taken
 export function PhotoInput({ required }: { required?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const prepared = useRef<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
+  // React empties the form after every action, also a failed one: put the photo back, or a retry is sent without it
   useEffect(() => {
     const form = input.current?.form;
-    const clear = () => setPreview(null);
-    form?.addEventListener("reset", clear);
-    return () => form?.removeEventListener("reset", clear);
+    const restore = () => queueMicrotask(() => input.current && prepared.current && fill(input.current, prepared.current));
+    form?.addEventListener("reset", restore);
+    return () => form?.removeEventListener("reset", restore);
   }, []);
 
   async function prepare(field: HTMLInputElement) {
     const file = field.files?.[0];
+    prepared.current = null;
     setPreview(null);
     setMessage("");
     field.setCustomValidity("");
@@ -27,9 +30,8 @@ export function PhotoInput({ required }: { required?: boolean }) {
     try {
       const photo = await redraw(file);
       if (field.files?.[0] !== file) return;
-      const files = new DataTransfer();
-      files.items.add(photo.file);
-      field.files = files.files;
+      prepared.current = photo.file;
+      fill(field, photo.file);
       setPreview(photo.preview);
     } catch {
       if (field.files?.[0] !== file) return;
@@ -56,6 +58,12 @@ export function PhotoInput({ required }: { required?: boolean }) {
       {preview && <img src={preview} alt="The photo you chose" className="size-40 rounded-lg object-cover" />}
     </div>
   );
+}
+
+function fill(field: HTMLInputElement, file: File) {
+  const files = new DataTransfer();
+  files.items.add(file);
+  field.files = files.files;
 }
 
 async function redraw(file: File): Promise<{ file: File; preview: string }> {

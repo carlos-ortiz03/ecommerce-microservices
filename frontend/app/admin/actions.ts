@@ -69,6 +69,8 @@ export async function saveStock(_: FormState, form: FormData): Promise<FormState
     if (error instanceof GatewayError && error.status === 409) {
       return { values, problem: { message: "An earlier change from this form was already saved.", stale: true } };
     }
+    // Refused because the stock is lower than the page shows: show the current one
+    if (error instanceof GatewayError && error.status === 422) revalidatePath("/admin", "layout");
     return { values, problem: describe(error) };
   }
   revalidatePath("/admin", "layout");

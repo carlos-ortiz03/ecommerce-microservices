@@ -51,7 +51,11 @@ export async function gatewayImage(path: `/api/${string}`): Promise<GatewayImage
   await connection();
   const response = await send(path, {});
   if (!response.ok) throw new GatewayError(response.status, response.statusText);
-  return { content: await response.arrayBuffer(), type: response.headers.get("Content-Type") ?? "" };
+  try {
+    return { content: await response.arrayBuffer(), type: response.headers.get("Content-Type") ?? "" };
+  } catch (cause) {
+    throw new GatewayError(503, "The gateway did not answer", {}, { cause });
+  }
 }
 
 async function send(path: string, init: RequestInit): Promise<Response> {

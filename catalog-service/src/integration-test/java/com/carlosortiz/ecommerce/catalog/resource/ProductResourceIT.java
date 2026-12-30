@@ -14,6 +14,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -22,11 +23,14 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,6 +149,22 @@ class ProductResourceIT {
 		assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.OK);
 		assertThat(repeated.getBody()).containsEntry("stock", 25);
 		assertThat(changeStock(id, 30, key).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(read(id).stock()).isEqualTo(25);
+	}
+
+	@Test
+	void theSameStockChangeSentAtTheSameMomentIsAppliedOnce() throws Exception {
+		UUID id = create(uniqueSku(), "10.00", 5).getBody().id();
+		UUID key = UUID.randomUUID();
+
+		try (ExecutorService callers = Executors.newFixedThreadPool(8)) {
+			List<Callable<HttpStatusCode>> repeats = Collections.nCopies(8,
+					() -> changeStock(id, 20, key).getStatusCode());
+			for (Future<HttpStatusCode> answer : callers.invokeAll(repeats)) {
+				assertThat(answer.get()).isEqualTo(HttpStatus.OK);
+			}
+		}
+
 		assertThat(read(id).stock()).isEqualTo(25);
 	}
 

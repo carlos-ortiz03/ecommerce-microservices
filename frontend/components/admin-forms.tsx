@@ -80,6 +80,8 @@ export function StockForm({ styleId, size, firstKey }: { styleId: string; size: 
     <form action={action} autoComplete="off" className="space-y-3 py-3">
       <input type="hidden" name="productId" value={size.productId} />
       <input type="hidden" name="key" value={state.values.key} />
+      {/* Must stay the first button: Enter uses it, and it asks to choose instead of adding by accident */}
+      <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
       <div className="flex flex-wrap items-center gap-3">
         <span className="w-20 text-sm">{name}</span>
         <span className="min-w-40 flex-1 text-sm">

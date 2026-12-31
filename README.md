@@ -52,22 +52,23 @@ npm ci
 npm run dev
 ```
 
-**Pay with Stripe (optional, test mode only):** by default a fake provider answers immediately and declines orders above $1,000. To pay on Stripe's page instead, install the [Stripe CLI](https://docs.stripe.com/stripe-cli), log in with `stripe login`, and keep this running so Stripe's webhooks reach your machine:
+**Pay with Stripe (optional, test mode only):** by default a fake provider answers immediately and declines orders above $1,000. To pay with a card form instead, install the [Stripe CLI](https://docs.stripe.com/stripe-cli), log in with `stripe login`, and keep this running so Stripe's webhooks reach your machine:
 
 ```bash
 stripe listen --events checkout.session.completed,checkout.session.expired \
   --forward-to localhost:8080/api/payments/webhook
 ```
 
-Put the signing secret it prints, and your test secret key from the Stripe dashboard, in `.env`:
+Put the signing secret it prints, and both test keys from the Stripe dashboard, in `.env`:
 
 ```
 PAYMENT_PROVIDER=stripe
 STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
-Then run `docker compose up -d payment-service`. Live keys are refused. Pay with the test card `4242 4242 4242 4242`, any future date and any CVC; `4000 0000 0000 0002` is declined. An order that isn't paid within an hour fails and its stock goes back.
+Then run `docker compose up -d payment-service frontend`. The card fields belong to Stripe, so card details never reach this shop. Live keys are refused. Pay with the test card `4242 4242 4242 4242`, any future date and any CVC; `4000 0000 0000 0002` is declined, and `4000 0025 0000 3155` asks for the bank's approval first. An order that isn't paid within an hour fails and its stock goes back.
 
 ## Use the API
 

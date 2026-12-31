@@ -8,7 +8,7 @@ public sealed interface ChargeResult {
 	record Declined(String reason) implements ChargeResult {
 	}
 
-	record WaitingForCustomer(String checkoutId, String paymentUrl) implements ChargeResult {
+	record WaitingForCustomer(String checkoutId, String clientSecret) implements ChargeResult {
 	}
 
 }

@@ -42,8 +42,8 @@ public class Order {
 	@Column(name = "failure_reason")
 	private String failureReason;
 
-	@Column(name = "payment_url")
-	private String paymentUrl;
+	@Column(name = "payment_client_secret")
+	private String paymentClientSecret;
 
 	@Column(nullable = false, precision = 16, scale = 2)
 	private BigDecimal total;
@@ -78,11 +78,11 @@ public class Order {
 		this.total = items.stream().map(OrderItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
-	public void requirePayment(String url) {
+	public void requirePayment(String clientSecret) {
 		if (status != OrderStatus.PENDING) {
 			throw new IllegalStateException("Order " + id + " is " + status);
 		}
-		paymentUrl = url;
+		paymentClientSecret = clientSecret;
 	}
 
 	public void markPaid() {
@@ -104,7 +104,7 @@ public class Order {
 			throw new InvalidOrderTransitionException(id, status, next);
 		}
 		status = next;
-		paymentUrl = null;
+		paymentClientSecret = null;
 	}
 
 	@PrePersist
@@ -134,8 +134,8 @@ public class Order {
 		return failureReason;
 	}
 
-	public String getPaymentUrl() {
-		return paymentUrl;
+	public String getPaymentClientSecret() {
+		return paymentClientSecret;
 	}
 
 	public BigDecimal getTotal() {

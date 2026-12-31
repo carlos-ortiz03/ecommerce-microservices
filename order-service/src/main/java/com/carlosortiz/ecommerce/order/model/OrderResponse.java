@@ -9,7 +9,7 @@ public record OrderResponse(
 		UUID id,
 		OrderStatus status,
 		String failureReason,
-		String paymentUrl,
+		String paymentClientSecret,
 		List<Item> items,
 		BigDecimal total,
 		Instant createdAt,
@@ -25,7 +25,11 @@ public record OrderResponse(
 						item.quantity(), item.lineTotal()))
 				.toList();
 		return new OrderResponse(order.getId(), order.getStatus(), order.getFailureReason(),
-				order.getPaymentUrl(), items, order.getTotal(), order.getCreatedAt(), order.getUpdatedAt());
+				order.getPaymentClientSecret(), items, order.getTotal(), order.getCreatedAt(), order.getUpdatedAt());
+	}
+
+	OrderResponse withoutPaymentSecret() {
+		return new OrderResponse(id, status, failureReason, null, items, total, createdAt, updatedAt);
 	}
 
 }

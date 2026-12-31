@@ -9,6 +9,11 @@ test("scripts need the nonce, and eval is only for development", () => {
   assert.match(securityPolicy({ ...local, development: true }), /'unsafe-eval'/);
 });
 
+test("only Stripe can be shown in a frame", () => {
+  const frames = securityPolicy(local).split("; ").find((rule) => rule.startsWith("frame-src"));
+  assert.equal(frames, "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com");
+});
+
 test("logging out may redirect to auth-service", () => {
   assert.match(securityPolicy(local), /form-action 'self' http:\/\/localhost:8080;/);
 });

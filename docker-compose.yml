@@ -53,6 +53,8 @@ services:
       # The addresses the browser uses; auth-service must know APP_URL too, for its redirects
       APP_URL: http://localhost:3001
       AUTH_ISSUER: http://localhost:8080
+      # Only for paying with Stripe, from .env (pk_test_...)
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
     ports:
       - "127.0.0.1:3001:3001"
     healthcheck:

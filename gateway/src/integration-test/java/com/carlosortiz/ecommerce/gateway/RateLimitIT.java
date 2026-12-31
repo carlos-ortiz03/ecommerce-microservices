@@ -14,6 +14,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -26,7 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = {"management.tracing.export.otlp.enabled=false", "rate-limit.requests-per-minute=3",
-				"rate-limit.credential-attempts-per-minute=2"})
+				"rate-limit.credential-attempts-per-minute=2",
+				// The server's settings, seen by a caller that is neither Caddy nor the frontend
+				"server.forward-headers-strategy=native", "server.tomcat.remoteip.internal-proxies=172.30.0.10/32"})
 class RateLimitIT {
 
 	@RegisterExtension
@@ -84,6 +88,14 @@ class RateLimitIT {
 	}
 
 	@Test
+	void encodingThePathDoesNotAvoidTheStricterLimit() {
+		assertThat(post("/%6Cogin").getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(post("/api/%75sers").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+		assertLimited(post("/%6Cogin"));
+	}
+
+	@Test
 	void unreachableAuthServiceGives503() {
 		services.stubFor(get("/oauth2/jwks").willReturn(serverError()));
 
@@ -110,7 +122,7 @@ class RateLimitIT {
 	}
 
 	private ResponseEntity<String> post(String path) {
-		return client.post().uri(path).retrieve().toEntity(String.class);
+		return client.post().uri(URI.create("http://localhost:" + port + path)).retrieve().toEntity(String.class);
 	}
 
 }

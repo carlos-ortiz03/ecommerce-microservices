@@ -45,11 +45,14 @@ services:
 
   frontend:
     <<: *server
+    build:
+      secrets: [server_actions_key]
     ports: !reset []
     environment:
       APP_URL: https://${SHOP_DOMAIN:?}
       AUTH_ISSUER: https://${API_DOMAIN:?}
       WEB_APP_CLIENT_SECRET: ${WEB_APP_CLIENT_SECRET:?}
+      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY:?}
     networks:
       default:
         ipv4_address: 172.30.0.11
@@ -113,6 +116,10 @@ services:
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+
+secrets:
+  server_actions_key:
+    environment: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 
 networks:
   default:

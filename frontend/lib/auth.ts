@@ -1,6 +1,7 @@
 import "server-only";
 import * as oidc from "openid-client";
 import { APP_URL, AUTH_ISSUER, CLIENT_ID, CLIENT_SECRET, GATEWAY_URL } from "./config";
+import { visitorHeaders } from "./visitor";
 
 export type Tokens = { accessToken: string; refreshToken: string; idToken: string; email: string; admin: boolean; expiresAt: number };
 
@@ -22,6 +23,8 @@ const config = new oidc.Configuration(
   oidc.ClientSecretBasic(CLIENT_SECRET),
 );
 config.timeout = 12;
+config[oidc.customFetch] = async (url, options) =>
+  fetch(url, { ...options, headers: { ...options.headers, ...(await visitorHeaders()) } } as RequestInit);
 oidc.enableNonRepudiationChecks(config);
 if (GATEWAY_URL.startsWith("http:")) oidc.allowInsecureRequests(config);
 

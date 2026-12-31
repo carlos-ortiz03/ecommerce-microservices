@@ -1,9 +1,9 @@
 import "server-only";
-import { headers as visitorHeaders } from "next/headers";
 import { connection } from "next/server";
 import { GATEWAY_URL } from "./config";
 import { GatewayError } from "./errors";
 import { accessToken, endSession } from "./session";
+import { visitorHeaders } from "./visitor";
 
 // Keep this longer than the gateway's own 10 s read timeout, so its error answers arrive first
 const TIMEOUT_MS = 12_000;
@@ -60,9 +60,7 @@ export async function gatewayImage(path: `/api/${string}`): Promise<GatewayImage
 }
 
 async function send(path: string, init: RequestInit & { headers?: Record<string, string> }): Promise<Response> {
-  // The gateway limits guests by address. On the server it believes this header, but only from Caddy and this app
-  const address = (await visitorHeaders()).get("X-Forwarded-For");
-  const headers = { ...init.headers, ...(address ? { "X-Forwarded-For": address } : {}) };
+  const headers = { ...init.headers, ...(await visitorHeaders()) };
   try {
     return await fetch(new URL(path, GATEWAY_URL), { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (cause) {

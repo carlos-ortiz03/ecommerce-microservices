@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shirt Shop: how it works</title>
+<meta name="description" content="How an online shirt shop built with Spring Boot microservices, Kafka and Next.js works, and how I would run it in production on AWS.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="by">A portfolio project by Carlos Ortiz</p>
+  <h1>One shirt order, six services</h1>
+  <p class="lead">An online shirt shop built with Java 21, Spring Boot, Kafka, PostgreSQL and Next.js. This page follows an order through the system, then shows how I would run it on AWS with a real budget.</p>
+  <p><a class="button" href="https://github.com/carlos-ortiz03/ecommerce-microservices">See the code on GitHub</a></p>
+  <nav aria-label="On this page">
+    <a href="#system">The system</a>
+    <a href="#checkout">A checkout, step by step</a>
+    <a href="#production">In production</a>
+    <a href="#cost">What it would cost</a>
+  </nav>
+</header>
+
+<main>
+<section>
+  <img src="shop.png" width="1200" height="900" alt="The shop's home page, with six shirts and their prices">
+  <p class="note"><strong>This isn't a live shop.</strong> It runs on my own computer with Docker Compose, and payments use Stripe's test mode.</p>
+</section>
+
+<section id="system">
+  <h2>The system</h2>
+  <p>The browser gets its pages from the frontend. Every request for data goes through one gateway, which checks the login and limits how often each visitor can call. Behind it, each service has one job and its own database.</p>
+
+  <div class="diagram">
+    <div class="row"><div class="box plain"><b>Browser</b></div></div>
+    <p class="arrow">web pages</p>
+    <div class="row"><div class="box"><b>Frontend</b><span>Next.js, TypeScript. Keeps the login tokens on the server</span></div></div>
+    <p class="arrow">REST</p>
+    <div class="row"><div class="box"><b>Gateway</b><span>Spring Cloud Gateway. Routes, token checks, rate limits</span></div></div>
+    <p class="arrow">REST</p>
+    <div class="row four">
+      <div class="box"><b>auth</b><span>users, login, tokens</span><i>PostgreSQL</i></div>
+      <div class="box"><b>catalog</b><span>shirts, prices, stock</span><i>PostgreSQL</i></div>
+      <div class="box"><b>order</b><span>orders and their status</span><i>PostgreSQL</i></div>
+      <div class="box"><b>payment</b><span>payments, with Stripe</span><i>PostgreSQL</i></div>
+    </div>
+    <p class="arrow both">events</p>
+    <div class="row"><div class="box kafka"><b>Kafka</b><span>Topics: orders, stock, payments. catalog, order and payment send and receive events</span></div></div>
+    <p class="arrow">events</p>
+    <div class="row"><div class="box"><b>notification</b><span>Only listens, and writes the customer's messages</span><i>PostgreSQL</i></div></div>
+  </div>
+
+  <h3>Two ways to talk</h3>
+  <div class="two">
+    <div><h4><span class="tag rest">REST</span> when the answer is needed now</h4><p>An order can't be saved without the current price, so order-service asks catalog-service directly. If catalog-service keeps failing, a circuit breaker stops the calls for 10 seconds.</p></div>
+    <div><h4><span class="tag event">Kafka</span> when the work can happen later</h4><p>If payment-service is down, its events wait in Kafka and are handled when it's back. An event that keeps failing moves to a dead-letter topic and raises an alert.</p></div>
+  </div>
+
+  <h3>Seeing what happens inside</h3>
+  <p>Prometheus collects metrics, Loki collects logs and Jaeger records the path of each request. Grafana shows them together, so I can go from an alert to the log line to the request that caused it.</p>
+</section>
+
+<section id="checkout">
+  <h2>A checkout, step by step</h2>
+  <p>No single database transaction can cover several services. Instead, each service saves its own change and publishes an event, and the next service reacts. This is called a saga.</p>
+  <ol class="steps">
+    <li><span class="tag rest">REST</span><div><b>The customer clicks "Place order"</b><p>The frontend sends the order through the gateway. Clicking twice finds the same order, because both requests carry the same idempotency key.</p></div></li>
+    <li><span class="tag rest">REST</span><div><b>order-service asks for the prices</b><p>They come from catalog-service, never from the browser. The order is saved as <code>PENDING</code>.</p></div></li>
+    <li><span class="tag event">OrderCreated</span><div><b>catalog-service reserves the stock</b><p>It locks those rows, so two customers can't buy the last shirt.</p></div></li>
+    <li><span class="tag event">StockReserved</span><div><b>payment-service prepares the payment</b><p>It asks Stripe for a payment, and the browser gets a secret that can pay for this order only.</p></div></li>
+    <li><span class="tag stripe">Stripe</span><div><b>The customer's card is charged</b><p>The card fields belong to Stripe, so card details never reach my services.</p></div></li>
+    <li><span class="tag stripe">Webhook</span><div><b>Stripe reports the result</b><p>payment-service checks the signature, then asks Stripe itself. The browser's word is never enough.</p></div></li>
+    <li><span class="tag event">PaymentSucceeded</span><div><b>The order becomes <code>PAID</code></b><p>notification-service hears the same event and writes the customer's message. For now it goes to the log, not to a real mailbox.</p></div></li>
+  </ol>
+  <div class="two">
+    <div><h4>If something goes wrong</h4><p>When a payment fails or isn't made within 30 minutes, <code>PaymentFailed</code> tells order-service to mark the order <code>FAILED</code> and catalog-service to put the shirts back.</p></div>
+    <div><h4>If a service crashes halfway</h4><p>Order and payment events are saved in the same transaction as the change, in an outbox table, and sent afterwards. They can't get lost, and receiving one twice does no harm.</p></div>
+  </div>
+</section>
+
+<section id="production">
+  <h2>How I would run it in production</h2>
+  <p class="note"><strong>This part is a design. I haven't built or deployed it,</strong> because it would cost about $520 a month for a shop with no customers.</p>
+  <p>With everything on one machine, one failure stops the whole shop. In this design, two copies of every service run in separate data centers (AWS calls them availability zones), and AWS manages the databases, Kafka and the cache.</p>
+
+  <div class="diagram">
+    <div class="row"><div class="box plain"><b>Browser</b></div></div>
+    <p class="arrow">HTTPS</p>
+    <div class="row"><div class="box new"><b>CloudFront</b><span>Serves photos and static files from a cache near the visitor</span></div></div>
+    <p class="arrow">everything else</p>
+    <div class="row"><div class="box new"><b>Load balancer</b><span>Sends requests only to healthy copies</span></div></div>
+    <p class="arrow">split between two zones</p>
+    <div class="row twozones">
+      <div class="zone"><b>ECS Fargate, zone A</b><div><span>frontend</span><span>gateway</span><span>auth</span><span>catalog</span><span>order</span><span>payment</span><span>notification</span></div></div>
+      <div class="zone"><b>ECS Fargate, zone B</b><div><span>frontend</span><span>gateway</span><span>auth</span><span>catalog</span><span>order</span><span>payment</span><span>notification</span></div></div>
+    </div>
+    <p class="arrow both">private network</p>
+    <div class="row three">
+      <div class="box new"><b>Valkey cache</b><span>ElastiCache, compatible with Redis</span></div>
+      <div class="box new"><b>PostgreSQL</b><span>RDS with a standby copy in the other zone</span></div>
+      <div class="box kafka"><b>Kafka</b><span>MSK with three brokers</span></div>
+    </div>
+  </div>
+
+  <h3>What each change fixes</h3>
+  <dl>
+    <dt>ECS Fargate</dt><dd>AWS runs the containers without a server for me to manage. It replaces a crashed copy, adds copies when traffic grows, and updates a service without downtime.</dd>
+    <dt>RDS Multi-AZ</dt><dd>If the main database fails, the standby takes over. Backups are automatic. Each service keeps its own database.</dd>
+    <dt>Three Kafka brokers</dt><dd>Each event is stored on three machines, so losing one loses no events.</dd>
+    <dt>Shared cache</dt><dd>With two copies of a service, data can't live in one copy's memory any more. See below.</dd>
+  </dl>
+
+  <h3>Where caching would help</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Data</th><th>Today, with one copy</th><th>In production</th></tr></thead>
+    <tbody>
+      <tr><td>Shirt pages for guests</td><td>10 seconds in the frontend's memory</td><td>Valkey, shared by all copies and cleared when a shirt changes</td></tr>
+      <tr><td>Photos</td><td>The frontend's memory, and the browser</td><td>CloudFront</td></tr>
+      <tr><td>Login sessions</td><td>The frontend's memory, so a restart logs everyone out</td><td>Valkey, so any copy can serve any customer</td></tr>
+      <tr><td>Rate limit counts</td><td>The gateway's memory</td><td>Valkey, so two gateways don't allow twice as much</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>What I would never take from a cache:</strong> the price and stock when an order is placed. A shirt page may be a few seconds old, but an order must use the real numbers from the database.</p>
+</section>
+
+<section id="cost">
+  <h2>What it would cost</h2>
+  <div class="scroll"><table class="cost">
+    <thead><tr><th>Production design</th><th>Per month</th></tr></thead>
+    <tbody>
+      <tr><td>ECS Fargate: 14 containers (7 in each zone), 0.5 vCPU and 1 GB each, ARM</td><td>$202</td></tr>
+      <tr><td>Kafka on MSK: three small brokers, 10 GB each</td><td>$103</td></tr>
+      <tr><td>PostgreSQL on RDS: db.t4g.medium with a standby, 20 GB</td><td>$99</td></tr>
+      <tr><td>Two NAT gateways, so private containers can reach Stripe</td><td>$66</td></tr>
+      <tr><td>Valkey cache: two small nodes</td><td>$19</td></tr>
+      <tr><td>Load balancer</td><td>$16</td></tr>
+      <tr><td>Four public IP addresses</td><td>$15</td></tr>
+    </tbody>
+    <tfoot><tr><td>Total</td><td>about $520</td></tr></tfoot>
+  </table></div>
+  <p class="small">AWS list prices for us-east-1, checked on December 30, 2026, for 730 hours. Traffic, CloudFront, logs, monitoring and backups would be extra.</p>
+
+  <h3>What I chose instead</h3>
+  <p>The same containers fit on one server for about <strong>$55 a month</strong>. I prepared that version: a Docker Compose file where only the HTTPS entrance is public, and a Terraform file for the server that includes a spending limit. I tested the Compose setup on my computer and validated the Terraform file, but I haven't deployed either.</p>
+  <p>The tradeoff is that one server is a single point of failure. That's fine for a portfolio project. For a shop that loses sales while it's down, I'd pay for the second design.</p>
+</section>
+</main>
+
+<footer><p><a href="https://github.com/carlos-ortiz03/ecommerce-microservices">Code and instructions to run it yourself</a></p></footer>
+</body>
+</html>

@@ -20,6 +20,8 @@ spring:
     gateway:
       server:
         webmvc:
+          # Matches no address on purpose: X-Forwarded headers from outside are dropped and written fresh for the services
+          trusted-proxies: none
           routes:
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URL:http://localhost:8081}
@@ -44,6 +46,11 @@ spring:
 
 server:
   port: 8080
+
+# Keep this apart from server.port: that one is open to the internet, and metrics must not be
+management:
+  server:
+    port: 8090
 
 rate-limit:
   requests-per-minute: 100

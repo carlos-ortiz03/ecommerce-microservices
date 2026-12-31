@@ -72,8 +72,6 @@ class RateLimitIT {
 		}
 
 		assertLimited(getProducts("10.0.0.99"));
-		assertThat(client.get().uri("/actuator/health").retrieve().toBodilessEntity().getStatusCode())
-				.isEqualTo(HttpStatus.OK);
 	}
 
 	@Test

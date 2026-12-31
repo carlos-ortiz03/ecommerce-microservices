@@ -1,12 +1,13 @@
 import "server-only";
 import { gatewayImage, type GatewayImage } from "./gateway";
+import { orOwnRead } from "./own-read";
 
 const MAX_CACHED_BYTES = 50_000_000;
 const cached = new Map<string, GatewayImage>();
 const loading = new Map<string, Promise<GatewayImage>>();
 let cachedBytes = 0;
 
-// The gateway counts all these reads as one caller, so photos must be kept here. A photo never changes under its ID.
+// Photos must be kept here, so that showing one rarely costs a gateway call. A photo never changes under its ID.
 export async function readImage(styleId: string, imageId: string): Promise<GatewayImage> {
   const path = `/api/styles/${styleId}/images/${imageId}` as const;
   const known = cached.get(path);
@@ -16,7 +17,7 @@ export async function readImage(styleId: string, imageId: string): Promise<Gatew
     return known;
   }
   const running = loading.get(path);
-  if (running) return running;
+  if (running) return orOwnRead(running, () => gatewayImage(path));
 
   const request = gatewayImage(path);
   loading.set(path, request);

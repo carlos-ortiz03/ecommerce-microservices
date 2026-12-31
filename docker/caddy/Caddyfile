@@ -1,0 +1,18 @@
+{
+	# Only TCP is open on the server, so HTTP/3 must stay off
+	servers {
+		protocols h1 h2
+	}
+	admin off
+}
+
+# Caddy gets the certificates itself and redirects http to https.
+# Never add trusted_proxies while Caddy faces the internet: it would believe addresses that visitors make up.
+{$SHOP_DOMAIN} {
+	reverse_proxy frontend:3001
+}
+
+{$API_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy gateway:8080
+}

@@ -1,4 +1,5 @@
 import "server-only";
+import { headers as visitorHeaders } from "next/headers";
 import { connection } from "next/server";
 import { GATEWAY_URL } from "./config";
 import { GatewayError } from "./errors";
@@ -58,9 +59,12 @@ export async function gatewayImage(path: `/api/${string}`): Promise<GatewayImage
   }
 }
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(path: string, init: RequestInit & { headers?: Record<string, string> }): Promise<Response> {
+  // The gateway limits guests by address. On the server it believes this header, but only from Caddy and this app
+  const address = (await visitorHeaders()).get("X-Forwarded-For");
+  const headers = { ...init.headers, ...(address ? { "X-Forwarded-For": address } : {}) };
   try {
-    return await fetch(new URL(path, GATEWAY_URL), { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return await fetch(new URL(path, GATEWAY_URL), { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (cause) {
     throw new GatewayError(503, "The gateway did not answer", {}, { cause });
   }

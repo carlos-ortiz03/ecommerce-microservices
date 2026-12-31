@@ -95,7 +95,7 @@ The browser's requests go through the frontend and the gateway, which the diagra
 
 This is a design, not something I built or deployed:
 
-- **ECS Fargate** with two copies of each service, in two availability zones behind a load balancer
+- **ECS Fargate** with two instances of each service, in two availability zones behind a load balancer
 - **RDS Multi-AZ** for PostgreSQL and **MSK** with three brokers for Kafka
 - **A shared Valkey cache** (compatible with Redis) for shirt pages, sessions and rate limit counts, which are in each server's memory today
 - **CloudFront** for photos and static files

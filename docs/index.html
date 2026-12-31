@@ -77,10 +77,10 @@
       </defs>
       <line class="life" x1="67.1" y1="50" x2="67.1" y2="1002"/><rect class="head" x="3.0" y="2" width="128.3" height="46" rx="7"/><text class="name" x="67.1" y="22">Browser</text><text class="sub" x="67.1" y="38">customer</text>
       <line class="life" x1="201.4" y1="50" x2="201.4" y2="1002"/><rect class="head" x="137.3" y="2" width="128.3" height="46" rx="7"/><text class="name" x="201.4" y="22">Frontend</text><text class="sub" x="201.4" y="38">Next.js</text>
-      <line class="life" x1="335.7" y1="50" x2="335.7" y2="1002"/><rect class="head" x="271.6" y="2" width="128.3" height="46" rx="7"/><text class="name" x="335.7" y="22">Gateway</text><text class="sub" x="335.7" y="38">1 copy</text>
-      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1002"/><rect class="head" x="405.9" y="2" width="128.3" height="46" rx="7"/><text class="name" x="470.0" y="22">order</text><text class="sub" x="470.0" y="38">1 copy</text>
-      <line class="life" x1="604.3" y1="50" x2="604.3" y2="1002"/><rect class="head" x="540.1" y="2" width="128.3" height="46" rx="7"/><text class="name" x="604.3" y="22">catalog</text><text class="sub" x="604.3" y="38">1 copy</text>
-      <line class="life" x1="738.6" y1="50" x2="738.6" y2="1002"/><rect class="head" x="674.4" y="2" width="128.3" height="46" rx="7"/><text class="name" x="738.6" y="22">payment</text><text class="sub" x="738.6" y="38">1 copy</text>
+      <line class="life" x1="335.7" y1="50" x2="335.7" y2="1002"/><rect class="head" x="271.6" y="2" width="128.3" height="46" rx="7"/><text class="name" x="335.7" y="22">Gateway</text><text class="sub" x="335.7" y="38">1 instance</text>
+      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1002"/><rect class="head" x="405.9" y="2" width="128.3" height="46" rx="7"/><text class="name" x="470.0" y="22">order</text><text class="sub" x="470.0" y="38">1 instance</text>
+      <line class="life" x1="604.3" y1="50" x2="604.3" y2="1002"/><rect class="head" x="540.1" y="2" width="128.3" height="46" rx="7"/><text class="name" x="604.3" y="22">catalog</text><text class="sub" x="604.3" y="38">1 instance</text>
+      <line class="life" x1="738.6" y1="50" x2="738.6" y2="1002"/><rect class="head" x="674.4" y="2" width="128.3" height="46" rx="7"/><text class="name" x="738.6" y="22">payment</text><text class="sub" x="738.6" y="38">1 instance</text>
       <line class="life" x1="872.9" y1="50" x2="872.9" y2="1002"/><rect class="head" x="808.7" y="2" width="128.3" height="46" rx="7"/><text class="name" x="872.9" y="22">Stripe</text><text class="sub" x="872.9" y="38">test mode</text>
       <line class="go rest" x1="67.1" y1="92" x2="199.4" y2="92" marker-end="url(#now-rest)"/><text x="134.2" y="85">Open a shirt page</text>
       <rect class="self rest" x="108.7" y="116" width="185.5" height="25" rx="6"/><text x="201.4" y="133">Shirt from its own memory</text>
@@ -114,14 +114,14 @@
 <section id="production">
   <h2>How I would run it in production</h2>
   <p class="note"><strong>This part is a design. I haven't built or deployed it,</strong> because it would cost about $520 a month for a shop with no customers.</p>
-  <p>With everything on one machine, one failure stops the whole shop. In this design, two copies of every service run in separate data centers (AWS calls them availability zones), and AWS manages the databases, Kafka and the cache.</p>
+  <p>With everything on one machine, one failure stops the whole shop. In this design, every service runs on ECS Fargate with two instances, in separate data centers (AWS calls them availability zones). AWS also manages the databases, Kafka and the cache.</p>
 
   <div class="diagram">
     <div class="row"><div class="box plain"><b>Browser</b></div></div>
     <p class="arrow">HTTPS</p>
     <div class="row"><div class="box new"><b>CloudFront</b><span>Serves photos and static files from a cache near the visitor</span></div></div>
     <p class="arrow">everything else</p>
-    <div class="row"><div class="box new"><b>Load balancer</b><span>Sends requests only to healthy copies</span></div></div>
+    <div class="row"><div class="box new"><b>Load balancer</b><span>Sends requests only to healthy instances</span></div></div>
     <p class="arrow">split between two zones</p>
     <div class="row twozones">
       <div class="zone"><b>ECS Fargate, zone A</b><div><span>frontend</span><span>gateway</span><span>auth</span><span>catalog</span><span>order</span><span>payment</span><span>notification</span></div></div>
@@ -136,13 +136,13 @@
   </div>
 
   <h3>The same checkout in production</h3>
-  <p>The order still takes the same path. What changes is that no step depends on a single machine, and nothing important lives in one copy's memory.</p>
+  <p>The order still takes the same path. What changes is that no step depends on a single machine, and nothing important lives in one instance's memory.</p>
   <p class="legend"><span class="new">Only in production</span><span class="rest">Direct call</span><span class="event">Kafka event</span><span class="stripe">Stripe</span></p>
   <p class="swipe">Swipe the diagram sideways to see all of it.</p>
     <div class="scroll swim" tabindex="0" role="region" aria-label="Checkout in the production design">
       <svg class="lanes" viewBox="0 0 940 1178" role="img" aria-labelledby="prod-t prod-d">
       <title id="prod-t">The same checkout in the production design</title>
-      <desc id="prod-d">The same steps, but requests enter through a load balancer that picks a healthy copy, and shirts, sessions and rate limits come from a shared Valkey cache.</desc>
+      <desc id="prod-d">The same steps, but requests enter through a load balancer that picks a healthy instance on ECS Fargate, and shirts, sessions and rate limits come from a shared Valkey cache.</desc>
       <defs>
       <marker id="prod-rest" class="rest" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
       <marker id="prod-event" class="event" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
@@ -151,18 +151,18 @@
       </defs>
       <line class="life" x1="52.2" y1="50" x2="52.2" y2="1178"/><rect class="head" x="3.0" y="2" width="98.4" height="46" rx="7"/><text class="name" x="52.2" y="22">Browser</text><text class="sub" x="52.2" y="38">customer</text>
       <line class="life" x1="156.7" y1="50" x2="156.7" y2="1178"/><rect class="head new" x="107.4" y="2" width="98.4" height="46" rx="7"/><text class="name" x="156.7" y="22">Entrance</text><text class="sub" x="156.7" y="38">load balancer</text>
-      <line class="life" x1="261.1" y1="50" x2="261.1" y2="1178"/><rect class="head" x="211.9" y="2" width="98.4" height="46" rx="7"/><text class="name" x="261.1" y="22">Frontend</text><text class="sub" x="261.1" y="38">2 copies</text>
+      <line class="life" x1="261.1" y1="50" x2="261.1" y2="1178"/><rect class="head" x="211.9" y="2" width="98.4" height="46" rx="7"/><text class="name" x="261.1" y="22">Frontend</text><text class="sub" x="261.1" y="38">2 on Fargate</text>
       <line class="life" x1="365.6" y1="50" x2="365.6" y2="1178"/><rect class="head new" x="316.3" y="2" width="98.4" height="46" rx="7"/><text class="name" x="365.6" y="22">Cache</text><text class="sub" x="365.6" y="38">Valkey</text>
-      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1178"/><rect class="head" x="420.8" y="2" width="98.4" height="46" rx="7"/><text class="name" x="470.0" y="22">Gateway</text><text class="sub" x="470.0" y="38">2 copies</text>
-      <line class="life" x1="574.4" y1="50" x2="574.4" y2="1178"/><rect class="head" x="525.2" y="2" width="98.4" height="46" rx="7"/><text class="name" x="574.4" y="22">order</text><text class="sub" x="574.4" y="38">2 copies</text>
-      <line class="life" x1="678.9" y1="50" x2="678.9" y2="1178"/><rect class="head" x="629.7" y="2" width="98.4" height="46" rx="7"/><text class="name" x="678.9" y="22">catalog</text><text class="sub" x="678.9" y="38">2 copies</text>
-      <line class="life" x1="783.3" y1="50" x2="783.3" y2="1178"/><rect class="head" x="734.1" y="2" width="98.4" height="46" rx="7"/><text class="name" x="783.3" y="22">payment</text><text class="sub" x="783.3" y="38">2 copies</text>
+      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1178"/><rect class="head" x="420.8" y="2" width="98.4" height="46" rx="7"/><text class="name" x="470.0" y="22">Gateway</text><text class="sub" x="470.0" y="38">2 on Fargate</text>
+      <line class="life" x1="574.4" y1="50" x2="574.4" y2="1178"/><rect class="head" x="525.2" y="2" width="98.4" height="46" rx="7"/><text class="name" x="574.4" y="22">order</text><text class="sub" x="574.4" y="38">2 on Fargate</text>
+      <line class="life" x1="678.9" y1="50" x2="678.9" y2="1178"/><rect class="head" x="629.7" y="2" width="98.4" height="46" rx="7"/><text class="name" x="678.9" y="22">catalog</text><text class="sub" x="678.9" y="38">2 on Fargate</text>
+      <line class="life" x1="783.3" y1="50" x2="783.3" y2="1178"/><rect class="head" x="734.1" y="2" width="98.4" height="46" rx="7"/><text class="name" x="783.3" y="22">payment</text><text class="sub" x="783.3" y="38">2 on Fargate</text>
       <line class="life" x1="887.8" y1="50" x2="887.8" y2="1178"/><rect class="head" x="838.6" y="2" width="98.4" height="46" rx="7"/><text class="name" x="887.8" y="22">Stripe</text><text class="sub" x="887.8" y="38"></text>
       <line class="go rest" x1="52.2" y1="92" x2="154.7" y2="92" marker-end="url(#prod-rest)"/><text x="104.4" y="85">Open a shirt page</text>
-      <line class="go new" x1="156.7" y1="136" x2="259.1" y2="136" marker-end="url(#prod-new)"/><text x="208.9" y="129">Healthy copy</text>
+      <line class="go new" x1="156.7" y1="136" x2="259.1" y2="136" marker-end="url(#prod-new)"/><text x="208.9" y="129">Healthy instance</text>
       <line class="go new" x1="261.1" y1="180" x2="363.6" y2="180" marker-end="url(#prod-new)"/><text x="313.4" y="173">Shirt?</text>
       <line class="go rest" x1="52.2" y1="224" x2="154.7" y2="224" marker-end="url(#prod-rest)"/><text x="104.4" y="217">"Place order"</text>
-      <line class="go new" x1="156.7" y1="268" x2="259.1" y2="268" marker-end="url(#prod-new)"/><text x="208.9" y="261">Any copy</text>
+      <line class="go new" x1="156.7" y1="268" x2="259.1" y2="268" marker-end="url(#prod-new)"/><text x="208.9" y="261">Any instance</text>
       <line class="go new" x1="261.1" y1="312" x2="363.6" y2="312" marker-end="url(#prod-new)"/><text x="313.4" y="305">Session?</text>
       <line class="go rest" x1="261.1" y1="356" x2="468.0" y2="356" marker-end="url(#prod-rest)"/><text x="365.6" y="349">Order + token</text>
       <line class="go new" x1="470.0" y1="400" x2="367.6" y2="400" marker-end="url(#prod-new)"/><text x="417.8" y="393">Rate limit</text>
@@ -178,7 +178,7 @@
       <line class="go rest" x1="574.4" y1="840" x2="54.2" y2="840" marker-end="url(#prod-rest)"/><text x="313.3" y="833">Secret to pay this order, back through gateway and frontend</text>
       <line class="go stripe" x1="52.2" y1="884" x2="885.8" y2="884" marker-end="url(#prod-stripe)"/><text x="470.0" y="877">Card details, straight to Stripe</text>
       <line class="go stripe" x1="887.8" y1="928" x2="158.7" y2="928" marker-end="url(#prod-stripe)"/><text x="522.2" y="921">Webhook: something changed</text>
-      <line class="go new" x1="156.7" y1="972" x2="468.0" y2="972" marker-end="url(#prod-new)"/><text x="313.4" y="965">Healthy copy</text>
+      <line class="go new" x1="156.7" y1="972" x2="468.0" y2="972" marker-end="url(#prod-new)"/><text x="313.4" y="965">Healthy instance</text>
       <line class="go rest" x1="470.0" y1="1016" x2="781.3" y2="1016" marker-end="url(#prod-rest)"/><text x="626.6" y="1009">Webhook</text>
       <line class="go stripe" x1="783.3" y1="1060" x2="885.8" y2="1060" marker-end="url(#prod-stripe)"/><text x="835.5" y="1053">Really paid?</text>
       <line class="go event" x1="783.3" y1="1104" x2="576.4" y2="1104" marker-end="url(#prod-event)"/><text x="678.8" y="1097">PaymentSucceeded</text>
@@ -188,19 +188,19 @@
 
   <h3>What each change fixes</h3>
   <dl>
-    <dt>ECS Fargate</dt><dd>AWS runs the containers without a server for me to manage. It replaces a crashed copy, adds copies when traffic grows, and updates a service without downtime.</dd>
+    <dt>ECS Fargate</dt><dd>AWS runs the containers without a server for me to manage. ECS calls each running instance a task. It replaces a crashed one, adds more when traffic grows, and updates a service without downtime.</dd>
     <dt>RDS Multi-AZ</dt><dd>If the main database fails, the standby takes over. Backups are automatic. Each service keeps its own database.</dd>
     <dt>Three Kafka brokers</dt><dd>Each event is stored on three machines, so losing one loses no events.</dd>
-    <dt>Shared cache</dt><dd>With two copies of a service, data can't live in one copy's memory any more. See below.</dd>
+    <dt>Shared cache</dt><dd>With two instances of a service, data can't live in one instance's memory any more. See below.</dd>
   </dl>
 
   <h3>Where caching would help</h3>
   <div class="scroll"><table>
-    <thead><tr><th>Data</th><th>Today, with one copy</th><th>In production</th></tr></thead>
+    <thead><tr><th>Data</th><th>Today, with one instance</th><th>In production</th></tr></thead>
     <tbody>
-      <tr><td>Shirt pages for guests</td><td>10 seconds in the frontend's memory</td><td>Valkey, shared by all copies and cleared when a shirt changes</td></tr>
+      <tr><td>Shirt pages for guests</td><td>10 seconds in the frontend's memory</td><td>Valkey, shared by all instances and cleared when a shirt changes</td></tr>
       <tr><td>Photos</td><td>The frontend's memory, and the browser</td><td>CloudFront</td></tr>
-      <tr><td>Login sessions</td><td>The frontend's memory, so a restart logs everyone out</td><td>Valkey, so any copy can serve any customer</td></tr>
+      <tr><td>Login sessions</td><td>The frontend's memory, so a restart logs everyone out</td><td>Valkey, so any instance can serve any customer</td></tr>
       <tr><td>Rate limit counts</td><td>The gateway's memory</td><td>Valkey, so two gateways don't allow twice as much</td></tr>
     </tbody>
   </table></div>

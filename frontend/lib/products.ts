@@ -3,6 +3,7 @@ import { cache } from "react";
 import { isUuid } from "./cart";
 import { GatewayError } from "./errors";
 import { gateway } from "./gateway";
+import { orOwnRead } from "./own-read";
 import type { Page } from "./page";
 import { currentEmail } from "./session";
 import type { Size } from "./sizes";
@@ -54,11 +55,12 @@ export async function getProduct(id: string): Promise<Product> {
   return (await currentEmail()) ? gateway(path, { login: "optional" }) : share(path);
 }
 
-// The gateway counts all guests as one caller, because their requests come from this server.
-// Reads made for guests must go through here, or a few visitors use up the limit for everyone.
+// Reads made for guests must go through here: without Caddy in front, the gateway counts all guests as one caller
 function share<T>(path: `/api/${string}`): Promise<T> {
   const recent = shared.get(path);
-  if (recent && recent.until > Date.now()) return recent.answer as Promise<T>;
+  if (recent && recent.until > Date.now()) {
+    return orOwnRead(recent.answer as Promise<T>, () => gateway<T>(path));
+  }
 
   const answer = gateway<T>(path);
   if (shared.size >= MAX_SHARED) shared.clear();

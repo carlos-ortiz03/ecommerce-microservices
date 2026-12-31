@@ -1,0 +1,125 @@
+# The public server: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
+# Only Caddy is open to the internet. Every value marked :? must be set, or nothing starts.
+x-server: &server
+  restart: unless-stopped
+  # Always limit the logs: without this they fill the disk
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-database-password: &database-password
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+services:
+  caddy:
+    <<: *server
+    image: caddy:2.11.9-alpine
+    container_name: ecommerce-caddy
+    mem_limit: 128m
+    depends_on:
+      gateway:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    environment:
+      SHOP_DOMAIN: ${SHOP_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates: losing them too often runs into Let's Encrypt's limits
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+
+  gateway:
+    <<: *server
+    ports: !reset []
+    environment:
+      AUTH_ISSUER: https://${API_DOMAIN:?}
+      SERVER_FORWARDHEADERSSTRATEGY: native
+      # Only Caddy and the frontend may say who the visitor is; keep in step with their addresses in this file
+      SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES: 172.30.0.10/32, 172.30.0.11/32
+
+  frontend:
+    <<: *server
+    ports: !reset []
+    environment:
+      APP_URL: https://${SHOP_DOMAIN:?}
+      AUTH_ISSUER: https://${API_DOMAIN:?}
+      WEB_APP_CLIENT_SECRET: ${WEB_APP_CLIENT_SECRET:?}
+    networks:
+      default:
+        ipv4_address: 172.30.0.11
+
+  auth-service:
+    <<: *server
+    environment:
+      <<: *database-password
+      AUTH_ISSUER: https://${API_DOMAIN:?}
+      WEB_APP_CLIENT_SECRET: ${WEB_APP_CLIENT_SECRET:?}
+      WEB_APP_REDIRECT_URI: https://${SHOP_DOMAIN:?}/api/auth/callback
+      WEB_APP_LOGOUT_URI: https://${SHOP_DOMAIN:?}/
+
+  catalog-service:
+    <<: *server
+    environment:
+      <<: *database-password
+      AUTH_ISSUER: https://${API_DOMAIN:?}
+
+  order-service:
+    <<: *server
+    environment:
+      <<: *database-password
+      AUTH_ISSUER: https://${API_DOMAIN:?}
+
+  payment-service:
+    <<: *server
+    environment: *database-password
+
+  notification-service:
+    <<: *server
+    environment: *database-password
+
+  postgres:
+    <<: *server
+    ports: !reset []
+    environment:
+      # Read only when the database is first created; changing it later needs ALTER USER too
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+  kafka:
+    <<: *server
+    ports: !reset []
+
+  jaeger:
+    <<: *server
+    ports: !override
+      - "127.0.0.1:16686:16686"
+
+  prometheus:
+    <<: *server
+
+  loki:
+    <<: *server
+
+  alloy:
+    <<: *server
+
+  grafana:
+    <<: *server
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25 # for every other container, so none takes a fixed address
+
+volumes:
+  caddy-data:

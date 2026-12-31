@@ -57,7 +57,7 @@ class RateLimitFilter extends OncePerRequestFilter {
 	}
 
 	private Bucket bucketFor(HttpServletRequest request) {
-		// Never read X-Forwarded-For here: a client can put any address in it
+		// Never read X-Forwarded-For here: Tomcat does, and only from the proxies in server.tomcat.remoteip.internal-proxies
 		String ip = request.getRemoteAddr();
 		if (request.getMethod().equals("POST") && CREDENTIAL_PATHS.contains(request.getRequestURI())) {
 			return bucket("credentials:" + ip, limits.credentialAttemptsPerMinute());

@@ -121,6 +121,26 @@ docker compose exec postgres psql -U ecommerce -d auth \
   -c "UPDATE users SET role = 'ADMIN' WHERE email = 'ana@example.com'"
 ```
 
+## Run it on a public server
+
+`docker-compose.prod.yml` changes the setup for a server. Only [Caddy](https://caddyserver.com) is open to the internet: it gets the HTTPS certificates and passes requests to the shop and the gateway. Metrics have their own private port, and the databases, Kafka and the monitoring tools can't be reached from outside.
+
+Point two domain names at the server and put these in `.env`. If one is missing, nothing starts:
+
+```
+SHOP_DOMAIN=shop.example.com
+API_DOMAIN=api.example.com
+POSTGRES_PASSWORD=...
+WEB_APP_CLIENT_SECRET=...
+GRAFANA_PASSWORD=...
+```
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
+```
+
+Restarting the frontend logs everyone out, because sessions are kept in its memory.
+
 ## Run the tests
 
 You need Java 21. The integration tests also need Docker, because they start real databases and Kafka.

@@ -141,6 +141,16 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --
 
 Restarting the frontend logs everyone out, because sessions are kept in its memory.
 
+### The server in Terraform
+
+`terraform/main.tf` describes one AWS server for this setup: an ARM machine with Docker and an encrypted disk, a network with only ports 80 and 443 open, and a budget that stops the server at a monthly limit. It has been validated but not deployed. To check it yourself, without an AWS account:
+
+```bash
+cd terraform
+terraform init -backend=false
+terraform validate
+```
+
 ## Run the tests
 
 You need Java 21. The integration tests also need Docker, because they start real databases and Kafka.

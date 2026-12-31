@@ -100,7 +100,7 @@ This is a design, not something I built or deployed:
 - **A shared Valkey cache** (compatible with Redis) for shirt pages, sessions and rate limit counts, which are in each server's memory today
 - **CloudFront** for photos and static files
 
-At AWS list prices from December 30, 2026, that is about $520 a month before traffic, too much for a shop with no customers. The same containers fit on one server for about $55 a month, and [that setup is included](#run-it-on-a-public-server) but not deployed. The [project page](https://carlos-ortiz03.github.io/ecommerce-microservices/#cost) has the full cost list.
+At AWS list prices from December 30, 2026, that is about $520 a month before traffic, too much for a shop with no customers. The same containers fit on one server for about $55 a month, and [that setup is included](#run-it-on-a-public-server) but not deployed. The [project page](https://carlos-ortiz03.github.io/ecommerce-microservices/#production) compares a checkout in both versions.
 
 ## Run it
 

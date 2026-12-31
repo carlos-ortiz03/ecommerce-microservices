@@ -15,9 +15,9 @@
   <p><a class="button" href="https://github.com/carlos-ortiz03/ecommerce-microservices">See the code on GitHub</a></p>
   <nav aria-label="On this page">
     <a href="#system">The system</a>
-    <a href="#checkout">A checkout, step by step</a>
+    <a href="#checkout">A checkout</a>
     <a href="#production">In production</a>
-    <a href="#cost">What it would cost</a>
+    <a href="#cost">Why I didn't build it</a>
   </nav>
 </header>
 
@@ -61,19 +61,52 @@
 </section>
 
 <section id="checkout">
-  <h2>A checkout, step by step</h2>
-  <p>No single database transaction can cover several services. Instead, each service saves its own change and publishes an event, and the next service reacts. This is called a saga.</p>
-  <ol class="steps">
-    <li><span class="tag rest">REST</span><div><b>The customer clicks "Place order"</b><p>The frontend sends the order through the gateway. Clicking twice finds the same order, because both requests carry the same idempotency key.</p></div></li>
-    <li><span class="tag rest">REST</span><div><b>order-service asks for the prices</b><p>They come from catalog-service, never from the browser. The order is saved as <code>PENDING</code>.</p></div></li>
-    <li><span class="tag event">OrderCreated</span><div><b>catalog-service reserves the stock</b><p>It locks those rows, so two customers can't buy the last shirt.</p></div></li>
-    <li><span class="tag event">StockReserved</span><div><b>payment-service prepares the payment</b><p>It asks Stripe for a payment, and the browser gets a secret that can pay for this order only.</p></div></li>
-    <li><span class="tag stripe">Stripe</span><div><b>The customer's card is charged</b><p>The card fields belong to Stripe, so card details never reach my services.</p></div></li>
-    <li><span class="tag stripe">Webhook</span><div><b>Stripe reports the result</b><p>payment-service checks the signature, then asks Stripe itself. The browser's word is never enough.</p></div></li>
-    <li><span class="tag event">PaymentSucceeded</span><div><b>The order becomes <code>PAID</code></b><p>notification-service hears the same event and writes the customer's message. For now it goes to the log, not to a real mailbox.</p></div></li>
-  </ol>
+  <h2>A checkout in the version I built</h2>
+  <p>No single database transaction can cover several services. Instead, each service saves its own change and publishes an event, and the next service reacts. This is called a saga. Read the diagram from top to bottom.</p>
+  <p class="legend"><span class="rest">Direct call</span><span class="event">Kafka event</span><span class="stripe">Stripe</span></p>
+  <p class="swipe">Swipe the diagram sideways to see all of it.</p>
+    <div class="scroll swim" tabindex="0" role="region" aria-label="Checkout in the version I built">
+      <svg class="lanes" viewBox="0 0 940 1002" role="img" aria-labelledby="now-t now-d">
+      <title id="now-t">A checkout in the version I built</title>
+      <desc id="now-d">The order goes from the browser through the frontend and gateway to order-service. Kafka events then connect order, catalog and payment. The order is paid after a Stripe webhook.</desc>
+      <defs>
+      <marker id="now-rest" class="rest" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="now-event" class="event" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="now-stripe" class="stripe" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="now-new" class="new" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      </defs>
+      <line class="life" x1="67.1" y1="50" x2="67.1" y2="1002"/><rect class="head" x="3.0" y="2" width="128.3" height="46" rx="7"/><text class="name" x="67.1" y="22">Browser</text><text class="sub" x="67.1" y="38">customer</text>
+      <line class="life" x1="201.4" y1="50" x2="201.4" y2="1002"/><rect class="head" x="137.3" y="2" width="128.3" height="46" rx="7"/><text class="name" x="201.4" y="22">Frontend</text><text class="sub" x="201.4" y="38">Next.js</text>
+      <line class="life" x1="335.7" y1="50" x2="335.7" y2="1002"/><rect class="head" x="271.6" y="2" width="128.3" height="46" rx="7"/><text class="name" x="335.7" y="22">Gateway</text><text class="sub" x="335.7" y="38">1 copy</text>
+      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1002"/><rect class="head" x="405.9" y="2" width="128.3" height="46" rx="7"/><text class="name" x="470.0" y="22">order</text><text class="sub" x="470.0" y="38">1 copy</text>
+      <line class="life" x1="604.3" y1="50" x2="604.3" y2="1002"/><rect class="head" x="540.1" y="2" width="128.3" height="46" rx="7"/><text class="name" x="604.3" y="22">catalog</text><text class="sub" x="604.3" y="38">1 copy</text>
+      <line class="life" x1="738.6" y1="50" x2="738.6" y2="1002"/><rect class="head" x="674.4" y="2" width="128.3" height="46" rx="7"/><text class="name" x="738.6" y="22">payment</text><text class="sub" x="738.6" y="38">1 copy</text>
+      <line class="life" x1="872.9" y1="50" x2="872.9" y2="1002"/><rect class="head" x="808.7" y="2" width="128.3" height="46" rx="7"/><text class="name" x="872.9" y="22">Stripe</text><text class="sub" x="872.9" y="38">test mode</text>
+      <line class="go rest" x1="67.1" y1="92" x2="199.4" y2="92" marker-end="url(#now-rest)"/><text x="134.2" y="85">Open a shirt page</text>
+      <rect class="self rest" x="108.7" y="116" width="185.5" height="25" rx="6"/><text x="201.4" y="133">Shirt from its own memory</text>
+      <line class="go rest" x1="67.1" y1="180" x2="199.4" y2="180" marker-end="url(#now-rest)"/><text x="134.2" y="173">"Place order"</text>
+      <rect class="self rest" x="81.9" y="204" width="239.1" height="25" rx="6"/><text x="201.4" y="221">Login session from its own memory</text>
+      <line class="go rest" x1="201.4" y1="268" x2="333.7" y2="268" marker-end="url(#now-rest)"/><text x="268.6" y="261">Order + token</text>
+      <rect class="self rest" x="206.1" y="292" width="259.2" height="25" rx="6"/><text x="335.7" y="309">Rate limit counted in its own memory</text>
+      <line class="go rest" x1="335.7" y1="356" x2="468.0" y2="356" marker-end="url(#now-rest)"/><text x="402.9" y="349">Order</text>
+      <line class="go rest" x1="470.0" y1="400" x2="602.3" y2="400" marker-end="url(#now-rest)"/><text x="537.1" y="393">Current prices?</text>
+      <rect class="self rest" x="410.8" y="424" width="118.5" height="25" rx="6"/><text x="470.0" y="441">Save as PENDING</text>
+      <line class="go event" x1="470.0" y1="488" x2="602.3" y2="488" marker-end="url(#now-event)"/><text x="537.1" y="481">OrderCreated</text>
+      <rect class="self rest" x="551.8" y="512" width="105.1" height="25" rx="6"/><text x="604.3" y="529">Reserve stock</text>
+      <line class="go event" x1="604.3" y1="576" x2="736.6" y2="576" marker-end="url(#now-event)"/><text x="671.5" y="569">StockReserved</text>
+      <line class="go stripe" x1="738.6" y1="620" x2="870.9" y2="620" marker-end="url(#now-stripe)"/><text x="805.8" y="613">Create payment</text>
+      <line class="go event" x1="738.6" y1="664" x2="472.0" y2="664" marker-end="url(#now-event)"/><text x="604.3" y="657">PaymentRequired</text>
+      <line class="go rest" x1="470.0" y1="708" x2="69.1" y2="708" marker-end="url(#now-rest)"/><text x="268.6" y="701">Secret to pay this order, back through gateway and frontend</text>
+      <line class="go stripe" x1="67.1" y1="752" x2="870.9" y2="752" marker-end="url(#now-stripe)"/><text x="470.0" y="745">Card details, straight to Stripe</text>
+      <line class="go stripe" x1="872.9" y1="796" x2="337.7" y2="796" marker-end="url(#now-stripe)"/><text x="604.3" y="789">Webhook: something changed</text>
+      <line class="go rest" x1="335.7" y1="840" x2="736.6" y2="840" marker-end="url(#now-rest)"/><text x="537.1" y="833">Webhook</text>
+      <line class="go stripe" x1="738.6" y1="884" x2="870.9" y2="884" marker-end="url(#now-stripe)"/><text x="805.8" y="877">Really paid?</text>
+      <line class="go event" x1="738.6" y1="928" x2="472.0" y2="928" marker-end="url(#now-event)"/><text x="604.3" y="921">PaymentSucceeded</text>
+      <rect class="self rest" x="420.8" y="952" width="98.4" height="25" rx="6"/><text x="470.0" y="969">Mark as PAID</text>
+      </svg>
+    </div>
   <div class="two">
-    <div><h4>If something goes wrong</h4><p>When a payment fails or isn't made within 30 minutes, <code>PaymentFailed</code> tells order-service to mark the order <code>FAILED</code> and catalog-service to put the shirts back.</p></div>
+    <div><h4>If something goes wrong</h4><p>Clicking "Place order" twice finds the same order. When a payment fails or isn't made within 30 minutes, <code>PaymentFailed</code> tells order-service to mark the order <code>FAILED</code> and catalog-service to put the shirts back.</p></div>
     <div><h4>If a service crashes halfway</h4><p>Order and payment events are saved in the same transaction as the change, in an outbox table, and sent afterwards. They can't get lost, and receiving one twice does no harm.</p></div>
   </div>
 </section>
@@ -102,6 +135,57 @@
     </div>
   </div>
 
+  <h3>The same checkout in production</h3>
+  <p>The order still takes the same path. What changes is that no step depends on a single machine, and nothing important lives in one copy's memory.</p>
+  <p class="legend"><span class="new">Only in production</span><span class="rest">Direct call</span><span class="event">Kafka event</span><span class="stripe">Stripe</span></p>
+  <p class="swipe">Swipe the diagram sideways to see all of it.</p>
+    <div class="scroll swim" tabindex="0" role="region" aria-label="Checkout in the production design">
+      <svg class="lanes" viewBox="0 0 940 1178" role="img" aria-labelledby="prod-t prod-d">
+      <title id="prod-t">The same checkout in the production design</title>
+      <desc id="prod-d">The same steps, but requests enter through a load balancer that picks a healthy copy, and shirts, sessions and rate limits come from a shared Valkey cache.</desc>
+      <defs>
+      <marker id="prod-rest" class="rest" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="prod-event" class="event" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="prod-stripe" class="stripe" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      <marker id="prod-new" class="new" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z"/></marker>
+      </defs>
+      <line class="life" x1="52.2" y1="50" x2="52.2" y2="1178"/><rect class="head" x="3.0" y="2" width="98.4" height="46" rx="7"/><text class="name" x="52.2" y="22">Browser</text><text class="sub" x="52.2" y="38">customer</text>
+      <line class="life" x1="156.7" y1="50" x2="156.7" y2="1178"/><rect class="head new" x="107.4" y="2" width="98.4" height="46" rx="7"/><text class="name" x="156.7" y="22">Entrance</text><text class="sub" x="156.7" y="38">load balancer</text>
+      <line class="life" x1="261.1" y1="50" x2="261.1" y2="1178"/><rect class="head" x="211.9" y="2" width="98.4" height="46" rx="7"/><text class="name" x="261.1" y="22">Frontend</text><text class="sub" x="261.1" y="38">2 copies</text>
+      <line class="life" x1="365.6" y1="50" x2="365.6" y2="1178"/><rect class="head new" x="316.3" y="2" width="98.4" height="46" rx="7"/><text class="name" x="365.6" y="22">Cache</text><text class="sub" x="365.6" y="38">Valkey</text>
+      <line class="life" x1="470.0" y1="50" x2="470.0" y2="1178"/><rect class="head" x="420.8" y="2" width="98.4" height="46" rx="7"/><text class="name" x="470.0" y="22">Gateway</text><text class="sub" x="470.0" y="38">2 copies</text>
+      <line class="life" x1="574.4" y1="50" x2="574.4" y2="1178"/><rect class="head" x="525.2" y="2" width="98.4" height="46" rx="7"/><text class="name" x="574.4" y="22">order</text><text class="sub" x="574.4" y="38">2 copies</text>
+      <line class="life" x1="678.9" y1="50" x2="678.9" y2="1178"/><rect class="head" x="629.7" y="2" width="98.4" height="46" rx="7"/><text class="name" x="678.9" y="22">catalog</text><text class="sub" x="678.9" y="38">2 copies</text>
+      <line class="life" x1="783.3" y1="50" x2="783.3" y2="1178"/><rect class="head" x="734.1" y="2" width="98.4" height="46" rx="7"/><text class="name" x="783.3" y="22">payment</text><text class="sub" x="783.3" y="38">2 copies</text>
+      <line class="life" x1="887.8" y1="50" x2="887.8" y2="1178"/><rect class="head" x="838.6" y="2" width="98.4" height="46" rx="7"/><text class="name" x="887.8" y="22">Stripe</text><text class="sub" x="887.8" y="38"></text>
+      <line class="go rest" x1="52.2" y1="92" x2="154.7" y2="92" marker-end="url(#prod-rest)"/><text x="104.4" y="85">Open a shirt page</text>
+      <line class="go new" x1="156.7" y1="136" x2="259.1" y2="136" marker-end="url(#prod-new)"/><text x="208.9" y="129">Healthy copy</text>
+      <line class="go new" x1="261.1" y1="180" x2="363.6" y2="180" marker-end="url(#prod-new)"/><text x="313.4" y="173">Shirt?</text>
+      <line class="go rest" x1="52.2" y1="224" x2="154.7" y2="224" marker-end="url(#prod-rest)"/><text x="104.4" y="217">"Place order"</text>
+      <line class="go new" x1="156.7" y1="268" x2="259.1" y2="268" marker-end="url(#prod-new)"/><text x="208.9" y="261">Any copy</text>
+      <line class="go new" x1="261.1" y1="312" x2="363.6" y2="312" marker-end="url(#prod-new)"/><text x="313.4" y="305">Session?</text>
+      <line class="go rest" x1="261.1" y1="356" x2="468.0" y2="356" marker-end="url(#prod-rest)"/><text x="365.6" y="349">Order + token</text>
+      <line class="go new" x1="470.0" y1="400" x2="367.6" y2="400" marker-end="url(#prod-new)"/><text x="417.8" y="393">Rate limit</text>
+      <line class="go rest" x1="470.0" y1="444" x2="572.4" y2="444" marker-end="url(#prod-rest)"/><text x="522.2" y="437">Order</text>
+      <line class="go rest" x1="574.4" y1="488" x2="676.9" y2="488" marker-end="url(#prod-rest)"/><text x="626.6" y="481">Current prices?</text>
+      <rect class="self rest" x="532.5" y="512" width="292.7" height="25" rx="6"/><text x="678.9" y="529">Prices from the database, never the cache</text>
+      <rect class="self new" x="414.6" y="556" width="319.5" height="25" rx="6"/><text x="574.4" y="573">Save as PENDING, copied to a standby database</text>
+      <line class="go event" x1="574.4" y1="620" x2="676.9" y2="620" marker-end="url(#prod-event)"/><text x="626.6" y="613">OrderCreated</text>
+      <rect class="self rest" x="626.4" y="644" width="105.1" height="25" rx="6"/><text x="678.9" y="661">Reserve stock</text>
+      <line class="go event" x1="678.9" y1="708" x2="781.3" y2="708" marker-end="url(#prod-event)"/><text x="731.1" y="701">StockReserved</text>
+      <line class="go stripe" x1="783.3" y1="752" x2="885.8" y2="752" marker-end="url(#prod-stripe)"/><text x="835.5" y="745">Create payment</text>
+      <line class="go event" x1="783.3" y1="796" x2="576.4" y2="796" marker-end="url(#prod-event)"/><text x="678.8" y="789">PaymentRequired</text>
+      <line class="go rest" x1="574.4" y1="840" x2="54.2" y2="840" marker-end="url(#prod-rest)"/><text x="313.3" y="833">Secret to pay this order, back through gateway and frontend</text>
+      <line class="go stripe" x1="52.2" y1="884" x2="885.8" y2="884" marker-end="url(#prod-stripe)"/><text x="470.0" y="877">Card details, straight to Stripe</text>
+      <line class="go stripe" x1="887.8" y1="928" x2="158.7" y2="928" marker-end="url(#prod-stripe)"/><text x="522.2" y="921">Webhook: something changed</text>
+      <line class="go new" x1="156.7" y1="972" x2="468.0" y2="972" marker-end="url(#prod-new)"/><text x="313.4" y="965">Healthy copy</text>
+      <line class="go rest" x1="470.0" y1="1016" x2="781.3" y2="1016" marker-end="url(#prod-rest)"/><text x="626.6" y="1009">Webhook</text>
+      <line class="go stripe" x1="783.3" y1="1060" x2="885.8" y2="1060" marker-end="url(#prod-stripe)"/><text x="835.5" y="1053">Really paid?</text>
+      <line class="go event" x1="783.3" y1="1104" x2="576.4" y2="1104" marker-end="url(#prod-event)"/><text x="678.8" y="1097">PaymentSucceeded</text>
+      <rect class="self rest" x="525.2" y="1128" width="98.4" height="25" rx="6"/><text x="574.4" y="1145">Mark as PAID</text>
+      </svg>
+    </div>
+
   <h3>What each change fixes</h3>
   <dl>
     <dt>ECS Fargate</dt><dd>AWS runs the containers without a server for me to manage. It replaces a crashed copy, adds copies when traffic grows, and updates a service without downtime.</dd>
@@ -124,24 +208,10 @@
 </section>
 
 <section id="cost">
-  <h2>What it would cost</h2>
-  <div class="scroll"><table class="cost">
-    <thead><tr><th>Production design</th><th>Per month</th></tr></thead>
-    <tbody>
-      <tr><td>ECS Fargate: 14 containers (7 in each zone), 0.5 vCPU and 1 GB each, ARM</td><td>$202</td></tr>
-      <tr><td>Kafka on MSK: three small brokers, 10 GB each</td><td>$103</td></tr>
-      <tr><td>PostgreSQL on RDS: db.t4g.medium with a standby, 20 GB</td><td>$99</td></tr>
-      <tr><td>Two NAT gateways, so private containers can reach Stripe</td><td>$66</td></tr>
-      <tr><td>Valkey cache: two small nodes</td><td>$19</td></tr>
-      <tr><td>Load balancer</td><td>$16</td></tr>
-      <tr><td>Four public IP addresses</td><td>$15</td></tr>
-    </tbody>
-    <tfoot><tr><td>Total</td><td>about $520</td></tr></tfoot>
-  </table></div>
-  <p class="small">AWS list prices for us-east-1, checked on December 30, 2026, for 730 hours. Traffic, CloudFront, logs, monitoring and backups would be extra.</p>
-
-  <h3>What I chose instead</h3>
+  <h2>Why I didn't build it</h2>
+  <p>The production design would cost about <strong>$520 a month</strong>, before traffic, logs and backups. That's too much for a shop with no customers.</p>
   <p>The same containers fit on one server for about <strong>$55 a month</strong>. I prepared that version: a Docker Compose file where only the HTTPS entrance is public, and a Terraform file for the server that includes a spending limit. I tested the Compose setup on my computer and validated the Terraform file, but I haven't deployed either.</p>
+  <p class="small">Both numbers are based on AWS list prices for us-east-1, checked on December 30, 2026.</p>
   <p>The tradeoff is that one server is a single point of failure. That's fine for a portfolio project. For a shop that loses sales while it's down, I'd pay for the second design.</p>
 </section>
 </main>

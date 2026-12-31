@@ -26,6 +26,10 @@ export function placeOrder(cart: Cart): Promise<Order> {
   });
 }
 
+export function cancelOrder(id: string): Promise<Order> {
+  return gateway(`/api/orders/${id}/cancel`, { method: "POST", login: "required" });
+}
+
 export function listOrders(page: number): Promise<Page<Order>> {
   return gateway(`/api/orders?size=20&page=${page - 1}`, { login: "required" });
 }

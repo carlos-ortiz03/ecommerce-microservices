@@ -55,14 +55,14 @@ public class PaymentService {
 	public void pay(StockReserved order) {
 		Payment payment = payments.findById(order.orderId())
 				.orElseGet(() -> payments.saveAndFlush(Payment.pending(order.orderId(), order.total())));
-		if (payment.getStatus() == PaymentStatus.PENDING && payment.getCheckoutId() == null) {
+		if (payment.getStatus() == PaymentStatus.PENDING && payment.getProviderPaymentId() == null) {
 			save(payment, provider.charge(payment));
 		}
 	}
 
 	// Ask the provider for the result, never take it from the notification: those can repeat or arrive out of order
-	public void settle(String checkoutId) {
-		payments.findByCheckoutId(checkoutId).filter(payment -> payment.getStatus() == PaymentStatus.PENDING)
+	public void settle(String providerPaymentId) {
+		payments.findByProviderPaymentId(providerPaymentId).filter(payment -> payment.getStatus() == PaymentStatus.PENDING)
 				.ifPresent(this::settle);
 	}
 
@@ -99,11 +99,11 @@ public class PaymentService {
 				payment.fail(reason);
 				yield new PaymentFailed(orderId, reason);
 			}
-			case ChargeResult.WaitingForCustomer(String checkoutId, String clientSecret) -> {
-				if (checkoutId.equals(payment.getCheckoutId())) {
+			case ChargeResult.WaitingForCustomer(String providerPaymentId, String clientSecret) -> {
+				if (providerPaymentId.equals(payment.getProviderPaymentId())) {
 					yield null;
 				}
-				payment.waitForCustomer(checkoutId);
+				payment.waitForCustomer(providerPaymentId);
 				yield new PaymentRequired(orderId, clientSecret);
 			}
 		};

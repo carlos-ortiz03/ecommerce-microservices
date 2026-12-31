@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { CardForm } from "@/components/card-form";
+import { CheckoutForm } from "@/components/checkout-form";
 import { OrderStatusBadge } from "@/components/order-status";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,14 +11,13 @@ import { STRIPE_PUBLISHABLE_KEY } from "@/lib/config";
 import { describe, GatewayError } from "@/lib/errors";
 import { formatMoney, formatTime, nameWithSize } from "@/lib/format";
 import { getOrder, type Order } from "@/lib/orders";
-import { currentEmail } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
   const { id } = await params;
   // Use this only for the wording: anyone can open this address, so it proves nothing about the payment
-  const backFromPaying = (await searchParams).paid === "1";
+  const justPlaced = (await searchParams).placed === "1";
   if (!isUuid(id)) notFound();
   const order = await getOrder(id).catch((error) => {
     if (error instanceof GatewayError && error.status === 404) notFound();
@@ -34,21 +33,23 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   }
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Order</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">
+        {justPlaced && (order.status === "PENDING" || order.status === "PAID") ? "Order placed" : "Order"}
+      </h1>
       <p className="mb-6 text-sm text-muted-foreground">
         {order.id}, placed {formatTime(order.createdAt)}
       </p>
       <div aria-live="polite" className="mb-6">
-        <Outcome order={order} backFromPaying={backFromPaying} />
+        <Outcome order={order} justPlaced={justPlaced} />
       </div>
       {/* Never put AutoRefresh next to the card form: a refresh that fails would remove what the customer typed */}
       {order.status === "PENDING" &&
-        (order.paymentClientSecret && !backFromPaying ? (
-          <Payment order={order} clientSecret={order.paymentClientSecret} />
+        (order.paymentClientSecret && !justPlaced ? (
+          <Payment order={order} />
         ) : (
           <AutoRefresh />
         ))}
-      {order.status === "PENDING" && order.paymentClientSecret && backFromPaying && (
+      {order.status === "PENDING" && order.paymentClientSecret && justPlaced && (
         <p className="mb-6 text-sm text-muted-foreground">
           Didn&apos;t finish paying?{" "}
           <Link href={`/orders/${order.id}`} className="underline underline-offset-4">
@@ -71,7 +72,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   );
 }
 
-function Outcome({ order, backFromPaying }: { order: Order; backFromPaying: boolean }) {
+function Outcome({ order, justPlaced }: { order: Order; justPlaced: boolean }) {
   if (order.status === "FAILED") {
     return (
       <Alert variant="destructive">
@@ -83,20 +84,20 @@ function Outcome({ order, backFromPaying }: { order: Order; backFromPaying: bool
   return (
     <p className="flex items-center gap-3">
       <OrderStatusBadge status={order.status} />
-      {order.status === "PENDING" && describePending(order, backFromPaying)}
+      {order.status === "PENDING" && describePending(order, justPlaced)}
       {order.status === "PAID" && "Thank you, your order is paid."}
       {order.status === "CANCELLED" && "This order was cancelled."}
     </p>
   );
 }
 
-function describePending(order: Order, backFromPaying: boolean): string {
-  if (backFromPaying) return "Confirming your payment. This page updates by itself.";
-  if (order.paymentClientSecret) return "Your shirts are reserved. Pay within an hour to keep them.";
+function describePending(order: Order, justPlaced: boolean): string {
+  if (justPlaced) return "Thank you. We're confirming your payment, and this page updates by itself.";
+  if (order.paymentClientSecret) return "This order isn't paid yet. Your shirts are reserved for 30 minutes after you placed it.";
   return "Reserving your shirts. This page updates by itself.";
 }
 
-async function Payment({ order, clientSecret }: { order: Order; clientSecret: string }) {
+function Payment({ order }: { order: Order }) {
   if (!STRIPE_PUBLISHABLE_KEY) {
     console.error("STRIPE_PUBLISHABLE_KEY is missing or isn't a test key (pk_test_...), so nobody can pay");
     return <ProblemAlert problem={{ message: "Paying isn't possible right now. Try again later." }} />;
@@ -106,13 +107,7 @@ async function Payment({ order, clientSecret }: { order: Order; clientSecret: st
       <h2 id="payment" className="mb-4 text-xl font-semibold">
         Payment
       </h2>
-      <CardForm
-        publishableKey={STRIPE_PUBLISHABLE_KEY}
-        clientSecret={clientSecret}
-        email={(await currentEmail()) ?? undefined}
-        orderPath={`/orders/${order.id}`}
-        amount={formatMoney(order.total)}
-      />
+      <CheckoutForm publishableKey={STRIPE_PUBLISHABLE_KEY} orderId={order.id} total={order.total} />
     </section>
   );
 }

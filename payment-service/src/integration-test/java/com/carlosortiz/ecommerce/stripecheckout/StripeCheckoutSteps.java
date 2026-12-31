@@ -6,6 +6,7 @@ import com.carlosortiz.ecommerce.payment.PublishedEvents;
 import com.carlosortiz.ecommerce.payment.repository.PaymentRepository;
 import com.carlosortiz.ecommerce.payment.service.PaymentService;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.stripe.net.Webhook;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -40,13 +41,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public class StripeCheckoutSteps {
 
-	private static final String SESSIONS = "/v1/checkout/sessions";
+	private static final String PAYMENTS = "/v1/payment_intents";
 
 	private final WireMockServer stripe = StripeSpringConfiguration.STRIPE;
 
 	private UUID orderId = UUID.randomUUID();
 
-	private final String sessionId = "cs_test_" + orderId;
+	private final String intentId = "pi_" + orderId;
 
 	private final PaymentService service;
 
@@ -71,13 +72,13 @@ public class StripeCheckoutSteps {
 		this.events = new PublishedEvents(consumers, jdbc);
 	}
 
-	@Given("the customer has a checkout for an order of {bigdecimal}")
-	public void customerHasAPaymentPage(BigDecimal total) {
+	@Given("the customer has a card payment for an order of {bigdecimal}")
+	public void customerHasACardPayment(BigDecimal total) {
 		stripe.resetAll();
-		stripe.stubFor(post(SESSIONS).willReturn(okJson(session("open", "unpaid"))));
-		stripe.stubFor(post(SESSIONS + "/" + sessionId + "/expire").willReturn(okJson(session("expired", "unpaid"))));
+		stripe.stubFor(post(PAYMENTS).willReturn(okJson(intent("requires_payment_method"))));
+		stripe.stubFor(post(PAYMENTS + "/" + intentId + "/cancel").willReturn(okJson(intent("canceled"))));
 		stripe.stubFor(post("/v1/refunds").willReturn(okJson("{\"id\": \"re_1\", \"object\": \"refund\"}")));
-		stripeReports("open", "unpaid");
+		stripeReports("requires_payment_method");
 		reservation = new StockReserved(orderId, total);
 		service.pay(reservation);
 	}
@@ -89,33 +90,44 @@ public class StripeCheckoutSteps {
 
 	@Given("the customer pays")
 	public void customerPays() {
-		stripeReports("complete", "paid");
+		stripeReports("succeeded");
 	}
 
-	@Given("the time to pay ran out")
-	public void timeToPayRanOut() {
-		stripeReports("expired", "unpaid");
+	@Given("the customer pays while the payment is being closed")
+	public void customerPaysWhileClosing() {
+		stripe.stubFor(get(PAYMENTS + "/" + intentId).inScenario("last moment").whenScenarioStateIs(Scenario.STARTED)
+				.willReturn(okJson(intent("requires_payment_method"))));
+		stripe.stubFor(post(PAYMENTS + "/" + intentId + "/cancel").inScenario("last moment").willSetStateTo("paid")
+				.willReturn(badRequest().withBody("{\"error\": {\"type\": \"invalid_request_error\", "
+						+ "\"code\": \"payment_intent_unexpected_state\", \"message\": \"Already paid\"}}")));
+		stripe.stubFor(get(PAYMENTS + "/" + intentId).inScenario("last moment").whenScenarioStateIs("paid")
+				.willReturn(okJson(intent("succeeded"))));
+	}
+
+	@Given("the payment was closed at Stripe by someone else")
+	public void paymentWasClosedElsewhere() {
+		stripeReports("canceled");
 	}
 
 	@Given("Stripe is down")
 	public void stripeIsDown() {
-		stripe.stubFor(get(SESSIONS + "/" + sessionId).willReturn(serverError()
+		stripe.stubFor(get(PAYMENTS + "/" + intentId).willReturn(serverError()
 				.withBody("{\"error\": {\"type\": \"api_error\", \"message\": \"Simulated outage\"}}")));
 	}
 
 	@When("Stripe is back and reports the payment")
 	public void stripeIsBack() {
-		stripeReports("complete", "paid");
+		stripeReports("succeeded");
 	}
 
-	@Given("the checkout was never saved")
-	public void paymentPageWasNeverSaved() {
-		jdbc.sql("UPDATE payments SET checkout_id = NULL WHERE order_id = :id").param("id", orderId).update();
+	@Given("Stripe's answer was never saved")
+	public void answerWasNeverSaved() {
+		jdbc.sql("UPDATE payments SET provider_payment_id = NULL WHERE order_id = :id").param("id", orderId).update();
 	}
 
-	@Given("Stripe refuses new checkouts")
-	public void stripeRefusesNewPages() {
-		stripe.stubFor(post(SESSIONS).willReturn(badRequest().withBody(
+	@Given("Stripe refuses new payments")
+	public void stripeRefusesNewPayments() {
+		stripe.stubFor(post(PAYMENTS).willReturn(badRequest().withBody(
 				"{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Simulated refusal\"}}")));
 	}
 
@@ -127,13 +139,13 @@ public class StripeCheckoutSteps {
 
 	@Then("Stripe was not asked about the payment")
 	public void stripeWasNotAsked() {
-		stripe.verify(0, getRequestedFor(urlEqualTo(SESSIONS + "/" + sessionId)));
+		stripe.verify(0, getRequestedFor(urlEqualTo(PAYMENTS + "/" + intentId)));
 	}
 
-	@Given("the payment was started {int} hours ago")
-	public void paymentWasStartedEarlier(int hours) {
-		jdbc.sql("UPDATE payments SET created_at = created_at - make_interval(hours => :hours) WHERE order_id = :id")
-				.param("hours", hours).param("id", orderId).update();
+	@Given("the payment was started {int} minutes ago")
+	public void paymentWasStartedEarlier(int minutes) {
+		jdbc.sql("UPDATE payments SET created_at = created_at - make_interval(mins => :minutes) WHERE order_id = :id")
+				.param("minutes", minutes).param("id", orderId).update();
 	}
 
 	@When("unfinished payments are checked")
@@ -153,7 +165,7 @@ public class StripeCheckoutSteps {
 
 	@When("a webhook signed {int} minutes ago arrives")
 	public void oldWebhookArrives(int minutes) throws Exception {
-		send("checkout.session.completed", StripeSpringConfiguration.WEBHOOK_SECRET,
+		send("payment_intent.succeeded", StripeSpringConfiguration.WEBHOOK_SECRET,
 				Instant.now().minus(minutes, ChronoUnit.MINUTES));
 	}
 
@@ -178,35 +190,28 @@ public class StripeCheckoutSteps {
 		assertThat(payments.findById(orderId).orElseThrow().getStatus()).hasToString(expected);
 	}
 
-	@Then("Stripe was asked for {int} checkout of {int} cents that is valid for {int} minutes")
-	public void stripeWasAskedForAPaymentPage(int times, int cents, int minutes) {
-		var requests = stripe.findAll(postRequestedFor(urlEqualTo(SESSIONS))
+	@Then("Stripe was asked for {int} card payment of {int} cents")
+	public void stripeWasAskedForACardPayment(int times, int cents) {
+		var requests = stripe.findAll(postRequestedFor(urlEqualTo(PAYMENTS))
 				.withHeader("Idempotency-Key", equalTo("pay-" + orderId)));
 		assertThat(requests).hasSize(times);
 		Map<String, String> form = Arrays.stream(requests.getFirst().getBodyAsString().split("&"))
 				.map(field -> URLDecoder.decode(field, StandardCharsets.UTF_8).split("=", 2))
 				.collect(Collectors.toMap(field -> field[0], field -> field[1]));
-		Instant started = payments.findById(orderId).orElseThrow().getCreatedAt();
-		assertThat(form).containsEntry("line_items[0][price_data][unit_amount]", String.valueOf(cents))
-				.containsEntry("ui_mode", "elements")
-				.containsEntry("return_url", "http://localhost:3001/orders/" + orderId + "?paid=1")
-				.containsEntry("client_reference_id", orderId.toString())
+		assertThat(form).containsEntry("amount", String.valueOf(cents))
+				.containsEntry("currency", "usd")
 				.containsEntry("allowed_payment_method_types[0]", "card")
-				.containsEntry("line_items[0][price_data][currency]", "usd")
-				.containsEntry("adaptive_pricing[enabled]", "false")
-				.containsEntry("wallet_options[link][display]", "never")
-				.containsEntry("expires_at",
-						String.valueOf(started.plus(minutes, ChronoUnit.MINUTES).getEpochSecond()));
+				.containsEntry("metadata[order_id]", orderId.toString());
 	}
 
 	@Then("the customer gets the secret that opens the card form")
 	public void customerGetsTheSecret() {
-		assertThat(events.publishedFor(orderId)).contains(new PaymentRequired(orderId, sessionId + "_secret"));
+		assertThat(events.publishedFor(orderId)).contains(new PaymentRequired(orderId, intentId + "_secret"));
 	}
 
-	@Then("the checkout was closed")
-	public void paymentPageWasClosed() {
-		stripe.verify(1, postRequestedFor(urlEqualTo(SESSIONS + "/" + sessionId + "/expire")));
+	@Then("the payment was closed at Stripe")
+	public void paymentWasClosed() {
+		stripe.verify(1, postRequestedFor(urlEqualTo(PAYMENTS + "/" + intentId + "/cancel")));
 	}
 
 	@Then("nothing was refunded")
@@ -218,24 +223,23 @@ public class StripeCheckoutSteps {
 	public void paymentWasRefunded() {
 		stripe.verify(1, postRequestedFor(urlEqualTo("/v1/refunds"))
 				.withHeader("Idempotency-Key", equalTo("refund-" + orderId))
-				.withRequestBody(containing("payment_intent=pi_1")));
+				.withRequestBody(containing("payment_intent=" + intentId)));
 	}
 
-	private void stripeReports(String status, String paymentStatus) {
-		stripe.stubFor(get(SESSIONS + "/" + sessionId).willReturn(okJson(session(status, paymentStatus))));
+	private void stripeReports(String status) {
+		stripe.stubFor(get(PAYMENTS + "/" + intentId).willReturn(okJson(intent(status))));
 	}
 
-	private String session(String status, String paymentStatus) {
+	private String intent(String status) {
 		return """
-				{"id": "%s", "object": "checkout.session", "status": "%s", "payment_status": "%s",
-				 "payment_intent": "pi_1", "client_secret": "%s_secret"}
-				""".formatted(sessionId, status, paymentStatus, sessionId);
+				{"id": "%s", "object": "payment_intent", "status": "%s", "client_secret": "%s_secret"}
+				""".formatted(intentId, status, intentId);
 	}
 
 	private void send(String type, String secret, Instant signedAt) throws Exception {
 		String body = """
 				{"id": "evt_1", "object": "event", "type": "%s", "data": {"object": {"id": "%s"}}}
-				""".formatted(type, sessionId);
+				""".formatted(type, intentId);
 		webhookStatus = http.perform(MockMvcRequestBuilders.post("/api/payments/webhook").contentType(MediaType.APPLICATION_JSON)
 				.header("Stripe-Signature",
 						Webhook.Signature.generateSignatureHeader(body, secret, signedAt.getEpochSecond()))

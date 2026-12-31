@@ -32,8 +32,8 @@ public class Payment {
 	@Column(name = "failure_reason")
 	private String failureReason;
 
-	@Column(name = "checkout_id")
-	private String checkoutId;
+	@Column(name = "provider_payment_id")
+	private String providerPaymentId;
 
 	@Version
 	private Long version;
@@ -62,9 +62,9 @@ public class Payment {
 		return new Payment(orderId, PaymentStatus.CANCELLED, null, null);
 	}
 
-	public void waitForCustomer(String checkoutId) {
+	public void waitForCustomer(String providerPaymentId) {
 		changeStatus(PaymentStatus.PENDING, PaymentStatus.PENDING);
-		this.checkoutId = checkoutId;
+		this.providerPaymentId = providerPaymentId;
 	}
 
 	public void succeed() {
@@ -119,8 +119,8 @@ public class Payment {
 		return failureReason;
 	}
 
-	public String getCheckoutId() {
-		return checkoutId;
+	public String getProviderPaymentId() {
+		return providerPaymentId;
 	}
 
 	public Instant getCreatedAt() {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { changeQuantity } from "@/app/actions";
-import { CheckoutForm } from "@/components/checkout-form";
 import { LoginLink, ProblemAlert } from "@/components/problem-alert";
 import { ShirtImage } from "@/components/shirt-image";
 import { SubmitButton } from "@/components/submit-button";
@@ -9,14 +9,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Cart, MAX_QUANTITY } from "@/lib/cart";
 import { readCart } from "@/lib/cart-cookie";
-import { describe, GatewayError } from "@/lib/errors";
-import { formatMoney, nameWithSize, totalOf } from "@/lib/format";
-import { getProduct, type Product } from "@/lib/products";
+import { type CartLine as Line, cartTotal, loadCartLines } from "@/lib/cart-lines";
+import { orderOf } from "@/lib/cart-order";
+import { describe } from "@/lib/errors";
+import { formatMoney, nameWithSize } from "@/lib/format";
 import { currentEmail } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Cart" };
-
-type Line = { productId: string; quantity: number; product: Product | null };
 
 export default async function CartPage() {
   const cart = await readCart();
@@ -38,9 +37,10 @@ export default async function CartPage() {
 }
 
 async function CartContent({ cart }: { cart: Cart }) {
-  const lines = await Promise.all(Object.entries(cart.items).map(loadLine)).catch(describe);
+  const order = await orderOf(cart);
+  if (order?.status === "PAID") redirect(`/orders/${order.id}/placed`);
+  const lines = await loadCartLines(cart, order?.status === "PENDING").catch(describe);
   if ("message" in lines) return <ProblemAlert problem={lines} returnTo="/cart" />;
-  const sold = lines.flatMap(({ product, quantity }) => (product ? [{ price: product.price, quantity }] : []));
   const email = await currentEmail();
   return (
     <>
@@ -49,11 +49,13 @@ async function CartContent({ cart }: { cart: Cart }) {
           <CartLine key={line.productId} {...line} />
         ))}
       </ul>
-      <p className="my-6 text-lg font-semibold">Total: {formatMoney(totalOf(sold))}</p>
+      <p className="my-6 text-lg font-semibold">Total: {formatMoney(cartTotal(lines))}</p>
       {email ? (
-        <CheckoutForm cartKey={cart.key} />
+        <Link href="/checkout" className={buttonVariants({ size: "lg" })}>
+          Checkout
+        </Link>
       ) : (
-        <LoginLink returnTo="/cart" className={buttonVariants({ size: "lg" })}>
+        <LoginLink returnTo="/checkout" className={buttonVariants({ size: "lg" })}>
           Log in to order
         </LoginLink>
       )}
@@ -116,13 +118,4 @@ function CartLine({ productId, quantity, product }: Line) {
       </form>
     </li>
   );
-}
-
-async function loadLine([productId, quantity]: [string, number]): Promise<Line> {
-  try {
-    return { productId, quantity, product: await getProduct(productId) };
-  } catch (error) {
-    if (error instanceof GatewayError && error.status === 404) return { productId, quantity, product: null };
-    throw error;
-  }
 }

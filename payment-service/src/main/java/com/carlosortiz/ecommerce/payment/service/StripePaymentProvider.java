@@ -6,10 +6,10 @@ import com.carlosortiz.ecommerce.payment.model.Payment;
 import com.stripe.StripeClient;
 import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
-import com.stripe.model.checkout.Session;
+import com.stripe.model.PaymentIntent;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.RefundCreateParams;
-import com.stripe.param.checkout.SessionCreateParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +18,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.Instant;
 
 @Component
 @ConditionalOnProperty(name = "payment.provider", havingValue = "stripe")
@@ -28,47 +29,29 @@ public class StripePaymentProvider implements PaymentProvider {
 
 	private final StripeClient stripe;
 
-	private final String shopUrl;
-
 	private final Duration timeToPay;
 
 	// Keep the timeouts together below the gateway's read-timeout: a webhook waits for one call to Stripe
 	public StripePaymentProvider(StripeProperties properties, @Value("${payment.time-to-pay}") Duration timeToPay) {
 		this.stripe = StripeClient.builder().setApiKey(properties.secretKey()).setApiBase(properties.apiBase())
 				.setConnectTimeout(2_000).setReadTimeout(6_000).setMaxNetworkRetries(0).build();
-		this.shopUrl = properties.shopUrl();
 		this.timeToPay = timeToPay;
 	}
 
-	// Build the request only from saved values: Stripe refuses an idempotency key that comes back with other content
+	// Build the request only from saved values: Stripe refuses an idempotency key that comes back with other content.
+	// Keep the currency and the card-only setting the same as in the frontend's card form, or Stripe refuses to pay
 	@Override
 	public ChargeResult charge(Payment payment) {
-		SessionCreateParams request = SessionCreateParams.builder()
-				.setMode(SessionCreateParams.Mode.PAYMENT)
-				.setUiMode(SessionCreateParams.UiMode.ELEMENTS)
-				.addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
-				// Keep both off: Stripe would otherwise offer other currencies, and bank or Klarna payments through Link
-				.setAdaptivePricing(SessionCreateParams.AdaptivePricing.builder().setEnabled(false).build())
-				.setWalletOptions(SessionCreateParams.WalletOptions.builder()
-						.setLink(SessionCreateParams.WalletOptions.Link.builder()
-								.setDisplay(SessionCreateParams.WalletOptions.Link.Display.NEVER).build())
-						.build())
-				.setClientReferenceId(payment.getOrderId().toString())
-				.setExpiresAt(payment.getCreatedAt().plus(timeToPay).getEpochSecond())
-				.setReturnUrl(shopUrl + "/orders/" + payment.getOrderId() + "?paid=1")
-				.addLineItem(SessionCreateParams.LineItem.builder()
-						.setQuantity(1L)
-						.setPriceData(SessionCreateParams.LineItem.PriceData.builder()
-								.setCurrency("usd")
-								.setUnitAmount(payment.getAmount().movePointRight(2).longValueExact())
-								.setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
-										.setName("Shirt Shop order").build())
-								.build())
-						.build())
+		PaymentIntentCreateParams request = PaymentIntentCreateParams.builder()
+				.setAmount(payment.getAmount().movePointRight(2).longValueExact())
+				.setCurrency("usd")
+				.addAllowedPaymentMethodType(PaymentIntentCreateParams.AllowedPaymentMethodType.CARD)
+				.setDescription("Shirt Shop order")
+				.putMetadata("order_id", payment.getOrderId().toString())
 				.build();
 		try {
-			Session session = stripe.v1().checkout().sessions().create(request, idempotencyKey("pay-", payment));
-			return new ChargeResult.WaitingForCustomer(session.getId(), session.getClientSecret());
+			PaymentIntent intent = stripe.v1().paymentIntents().create(request, idempotencyKey("pay-", payment));
+			return new ChargeResult.WaitingForCustomer(intent.getId(), intent.getClientSecret());
 		}
 		catch (InvalidRequestException ex) {
 			log.error("Stripe refused the payment for order {}", payment.getOrderId(), ex);
@@ -79,19 +62,25 @@ public class StripePaymentProvider implements PaymentProvider {
 		}
 	}
 
-	// Without a saved checkout ID the customer never got the payment form, so nothing can have been paid
+	// Without a saved ID the customer never got the client secret, so nothing can have been paid
 	@Override
 	public ChargeResult check(Payment payment) {
-		if (payment.getCheckoutId() == null) {
+		if (payment.getProviderPaymentId() == null) {
 			return new ChargeResult.Declined("The payment could not be started");
 		}
 		try {
-			Session session = stripe.v1().checkout().sessions().retrieve(payment.getCheckoutId());
-			if (isPaid(session)) {
+			PaymentIntent intent = stripe.v1().paymentIntents().retrieve(payment.getProviderPaymentId());
+			if (isPaid(intent)) {
 				return new ChargeResult.Approved();
 			}
-			return session.getStatus().equals("expired") ? new ChargeResult.Declined("The time to pay ran out")
-					: new ChargeResult.WaitingForCustomer(session.getId(), session.getClientSecret());
+			if (!isCancelled(intent)) {
+				if (Instant.now().isBefore(payment.getCreatedAt().plus(timeToPay))) {
+					return new ChargeResult.WaitingForCustomer(intent.getId(), intent.getClientSecret());
+				}
+				// Let a refusal fail the call: the customer paid just now, and the next check accepts it
+				stripe.v1().paymentIntents().cancel(intent.getId());
+			}
+			return new ChargeResult.Declined("The time to pay ran out");
 		}
 		catch (StripeException ex) {
 			throw new PaymentProviderException(ex);
@@ -100,21 +89,20 @@ public class StripePaymentProvider implements PaymentProvider {
 
 	@Override
 	public boolean refund(Payment payment) {
-		if (payment.getCheckoutId() == null) {
+		if (payment.getProviderPaymentId() == null) {
 			return false;
 		}
 		try {
-			Session session = stripe.v1().checkout().sessions().retrieve(payment.getCheckoutId());
-			if (session.getStatus().equals("open")) {
+			PaymentIntent intent = stripe.v1().paymentIntents().retrieve(payment.getProviderPaymentId());
+			if (isCancelled(intent)) {
+				return false;
+			}
+			if (!isPaid(intent)) {
 				// Let a refusal fail the call: the customer paid just now, and the next try refunds it
-				stripe.v1().checkout().sessions().expire(session.getId());
+				stripe.v1().paymentIntents().cancel(intent.getId());
 				return false;
 			}
-			if (!isPaid(session)) {
-				return false;
-			}
-			stripe.v1().refunds().create(
-					RefundCreateParams.builder().setPaymentIntent(session.getPaymentIntent()).build(),
+			stripe.v1().refunds().create(RefundCreateParams.builder().setPaymentIntent(intent.getId()).build(),
 					idempotencyKey("refund-", payment));
 			return true;
 		}
@@ -126,8 +114,12 @@ public class StripePaymentProvider implements PaymentProvider {
 		}
 	}
 
-	private static boolean isPaid(Session session) {
-		return "paid".equals(session.getPaymentStatus());
+	private static boolean isPaid(PaymentIntent intent) {
+		return "succeeded".equals(intent.getStatus());
+	}
+
+	private static boolean isCancelled(PaymentIntent intent) {
+		return "canceled".equals(intent.getStatus());
 	}
 
 	private static RequestOptions idempotencyKey(String action, Payment payment) {

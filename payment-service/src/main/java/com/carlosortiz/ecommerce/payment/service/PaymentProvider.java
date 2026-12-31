@@ -8,7 +8,8 @@ public interface PaymentProvider {
 
 	ChargeResult charge(Payment payment);
 
-	// Must also settle a payment without a checkout ID: its charge may have been interrupted
+	// Must also settle a payment without a provider ID: its charge may have been interrupted
+	// When the time to pay is over, it must also make sure that the customer can no longer pay
 	ChargeResult check(Payment payment);
 
 	// Afterwards the customer must not have paid and must not be able to pay. Returns whether money went back.

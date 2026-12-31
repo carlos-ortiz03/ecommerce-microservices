@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
-	Optional<Payment> findByCheckoutId(String checkoutId);
+	Optional<Payment> findByProviderPaymentId(String providerPaymentId);
 
 	List<Payment> findByStatusOrderByCreatedAt(PaymentStatus status, Limit limit);
 

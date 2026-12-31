@@ -14,10 +14,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 @RestController
 @ConditionalOnProperty(name = "payment.provider", havingValue = "stripe")
 public class StripeWebhookResource {
+
+	// Skip payment_intent.payment_failed: after a declined card the customer can still try another one
+	private static final Set<String> EVENTS = Set.of("payment_intent.succeeded", "payment_intent.canceled");
 
 	private static final long MAX_AGE_SECONDS = 300;
 
@@ -44,7 +48,7 @@ public class StripeWebhookResource {
 			throw new InvalidWebhookException(ex);
 		}
 		JsonNode event = json.readTree(payload);
-		if (event.path("type").asString("").startsWith("checkout.session.")) {
+		if (EVENTS.contains(event.path("type").asString(""))) {
 			payments.settle(event.path("data").path("object").path("id").asString(""));
 		}
 	}

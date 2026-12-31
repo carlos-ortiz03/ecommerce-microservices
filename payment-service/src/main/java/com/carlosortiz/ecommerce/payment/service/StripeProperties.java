@@ -3,7 +3,7 @@ package com.carlosortiz.ecommerce.payment.service;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("payment.stripe")
-public record StripeProperties(String secretKey, String webhookSecret, String apiBase, String shopUrl) {
+public record StripeProperties(String secretKey, String webhookSecret, String apiBase) {
 
 	public StripeProperties {
 		// Keep this check: the shop must never take real money
@@ -17,7 +17,7 @@ public record StripeProperties(String secretKey, String webhookSecret, String ap
 
 	@Override
 	public String toString() {
-		return "StripeProperties[apiBase=" + apiBase + ", shopUrl=" + shopUrl + "]";
+		return "StripeProperties[apiBase=" + apiBase + "]";
 	}
 
 }

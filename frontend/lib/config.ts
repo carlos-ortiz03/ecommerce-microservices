@@ -11,6 +11,9 @@ export const AUTH_ISSUER = process.env.AUTH_ISSUER ?? "http://localhost:8080";
 export const CLIENT_ID = "web-app";
 export const CLIENT_SECRET = process.env.WEB_APP_CLIENT_SECRET ?? "web-app-local-secret";
 
+// The fake provider answers by itself, so checkout asks for a card only with Stripe
+export const CARD_PAYMENTS = process.env.PAYMENT_PROVIDER === "stripe";
+
 // Made to be public, unlike the secret key, which only payment-service may have
 export const STRIPE_PUBLISHABLE_KEY = testPublishableKey(process.env.STRIPE_PUBLISHABLE_KEY);
 

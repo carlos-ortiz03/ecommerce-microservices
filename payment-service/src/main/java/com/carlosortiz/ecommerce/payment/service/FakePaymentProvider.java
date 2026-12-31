@@ -34,7 +34,7 @@ public class FakePaymentProvider implements PaymentProvider {
 
 	@Override
 	public ChargeResult check(Payment payment) {
-		return payment.getCheckoutId() == null ? charge(payment)
+		return payment.getProviderPaymentId() == null ? charge(payment)
 				: new ChargeResult.Declined("The payment was started with another provider");
 	}
 

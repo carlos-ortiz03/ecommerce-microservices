@@ -53,6 +53,8 @@ services:
       # The addresses the browser uses; auth-service must know APP_URL too, for its redirects
       APP_URL: http://localhost:3001
       AUTH_ISSUER: http://localhost:8080
+      # Must be the same provider as payment-service's: it decides whether checkout asks for a card
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
       # Only for paying with Stripe, from .env (pk_test_...)
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
     ports:
@@ -103,7 +105,6 @@ services:
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      APP_URL: http://localhost:3001
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8083/actuator/health"]

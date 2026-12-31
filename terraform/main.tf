@@ -48,6 +48,11 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = tostring(var.monthly_limit_usd)
   limit_unit   = "USD"
 
+  # Without this, AWS credits hide the real cost: no alert and no stop until they run out
+  cost_types {
+    include_credit = false
+  }
+
   dynamic "notification" {
     for_each = { ACTUAL = 80, FORECASTED = 100 }
     content {
@@ -124,6 +129,8 @@ resource "aws_vpc" "main" {
 resource "aws_subnet" "public" {
   vpc_id     = aws_vpc.main.id
   cidr_block = "10.0.0.0/24"
+  # The setup script needs the internet before the fixed address is attached
+  map_public_ip_on_launch = true
   # Not every zone offers every instance type
   availability_zone = sort(data.aws_ec2_instance_type_offerings.zones.locations)[0]
   tags              = { Name = "ecommerce-public" }
@@ -232,7 +239,16 @@ resource "aws_instance" "server" {
     cd /usr/local/lib/docker/cli-plugins
     curl -fsSL -o docker-compose https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-aarch64
     echo "e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce  docker-compose" | sha256sum -c -
-    chmod +x docker-compose
+    # Amazon Linux's own buildx is too old for this Compose version
+    curl -fsSL -o docker-buildx https://github.com/docker/buildx/releases/download/v0.39.0/buildx-v0.39.0.linux-arm64
+    echo "722cdcdfdd6f3fb943fa1ba75102d057feb18ba72aab93b1b0a8cf2b2b48a25f  docker-buildx" | sha256sum -c -
+    chmod +x docker-compose docker-buildx
+    # Spare memory for building images while the shop runs
+    dd if=/dev/zero of=/swapfile bs=1M count=4096
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+    echo "/swapfile none swap sw 0 0" >> /etc/fstab
     systemctl enable --now docker
   EOF
 

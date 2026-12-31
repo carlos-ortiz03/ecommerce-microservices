@@ -78,7 +78,7 @@ The browser's requests go through the frontend and the gateway, which the diagra
 - **Kafka between services:** if payment-service is down, its events wait until it's back. Only the price lookup is a direct call, because an order can't be saved without it.
 - **Outbox:** order-service and payment-service save each event in the same transaction as the change it describes, so a crash can't lose it. An event may arrive twice, so consumers handle duplicates.
 - **Idempotency keys:** sending the same order twice returns the first one.
-- **Payments are confirmed by the server:** an order becomes `PAID` only after a signed webhook, and after payment-service has asked Stripe itself.
+- **Payments are confirmed by the server:** with Stripe, an order becomes `PAID` only after payment-service has asked Stripe itself. A signed webhook tells it when to ask, and a scheduled check covers lost webhooks.
 - **Own login service:** I built it to learn how OpenID Connect works. For a real shop I would use an existing provider.
 - **A different test approach in each service:** a deliberate choice, to use several tools in one project:
 
@@ -216,7 +216,10 @@ API_DOMAIN=api.example.com
 POSTGRES_PASSWORD=...
 WEB_APP_CLIENT_SECRET=...
 GRAFANA_PASSWORD=...
+NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=...   # from: openssl rand -base64 32
 ```
+
+Keep the last one the same in every build, or pages that were open before an update stop working. If you do change it, rebuild the frontend with `--no-cache`.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait

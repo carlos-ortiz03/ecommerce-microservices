@@ -10,20 +10,26 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Set;
 
 // Never make this a bean: Spring would also run it outside the security chain, before the user is known
 class RateLimitFilter extends OncePerRequestFilter {
 
-	private static final Set<String> CREDENTIAL_PATHS = Set.of("/login", "/api/users");
+	// Never compare the raw path here: "/%6Cogin" reaches the login too
+	private static final RequestMatcher CREDENTIALS = new OrRequestMatcher(
+			PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/login"),
+			PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/users"));
 
 	private final RateLimitProperties limits;
 
@@ -59,7 +65,7 @@ class RateLimitFilter extends OncePerRequestFilter {
 	private Bucket bucketFor(HttpServletRequest request) {
 		// Never read X-Forwarded-For here: Tomcat does, and only from the proxies in server.tomcat.remoteip.internal-proxies
 		String ip = request.getRemoteAddr();
-		if (request.getMethod().equals("POST") && CREDENTIAL_PATHS.contains(request.getRequestURI())) {
+		if (CREDENTIALS.matches(request)) {
 			return bucket("credentials:" + ip, limits.credentialAttemptsPerMinute());
 		}
 		Authentication user = SecurityContextHolder.getContext().getAuthentication();

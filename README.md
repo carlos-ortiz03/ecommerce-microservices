@@ -1,8 +1,38 @@
 # E-commerce microservices
 
-An online shirt shop: six small backend services built with Java 21 and Spring Boot 4, and a Next.js frontend. Customers sign up, log in, browse products and place orders. The checkout runs across services through Kafka events.
+An online shirt shop: six small backend services built with Java 21 and Spring Boot 4, and a Next.js frontend. Customers sign up, log in, browse shirts and pay by card. The checkout runs across services through Kafka events.
 
-## Services
+**[See how it works, with diagrams](https://carlos-ortiz03.github.io/ecommerce-microservices/)**. That page also shows how I would run it in production, and what that would cost. The shop itself isn't hosted anywhere: it runs on your own machine with one command.
+
+![The shop's home page, with six shirts and their prices](docs/shop.png)
+
+## Built with
+
+- **Backend:** Java 21, Spring Boot 4, Spring Cloud Gateway, Kafka, PostgreSQL, Flyway
+- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui
+- **Payments and login:** Stripe (test mode), OpenID Connect, Google sign-in
+- **Monitoring:** Prometheus, Loki, Jaeger, Grafana
+- **Tests and tools:** JUnit 5, Testcontainers, Docker Compose, GitHub Actions, Terraform
+
+## How it fits together
+
+```mermaid
+flowchart TB
+    browser[Browser] --> frontend[Frontend<br/>Next.js]
+    browser -- login page --> gateway
+    frontend --> gateway[Gateway<br/>routes, token checks, rate limits]
+    stripe[Stripe] -- webhook --> gateway
+    gateway --> auth[auth-service]
+    gateway --> catalog[catalog-service]
+    gateway --> order[order-service]
+    gateway --> payment[payment-service]
+    order -- prices --> catalog
+    catalog <--> kafka{{Kafka}}
+    order <--> kafka
+    payment <--> kafka
+    kafka --> notification[notification-service]
+    payment --> stripe
+```
 
 | Service | Port | What it does |
 |---|---|---|
@@ -10,14 +40,67 @@ An online shirt shop: six small backend services built with Java 21 and Spring B
 | catalog-service | 8081 | Shirts, prices, sizes and stock |
 | order-service | 8082 | Orders and their status |
 | payment-service | 8083 | Payments, through Stripe in test mode or a fake provider |
-| notification-service | 8084 | Notifications triggered by events |
+| notification-service | 8084 | Order messages, written to the log instead of sent |
 | auth-service | 8085 | Sign-up, login and tokens (OpenID Connect) |
 
-The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie. A Content Security Policy blocks scripts that the shop didn't send itself. Pages are rendered on the server, and each shirt has its own page with a link preview.
+Every service except the gateway has its own PostgreSQL database and never reads another's.
 
-Each service has its own PostgreSQL database and never reads another's.
+The frontend (`frontend/`, port 3001) calls only the gateway, and only from its server. Login tokens stay in that server's memory; the browser gets an `HttpOnly` session cookie. A Content Security Policy blocks scripts that the shop didn't send itself.
 
-**Checkout:** order-service saves the order as `PENDING`, catalog-service reserves the stock, payment-service takes the payment, and the order becomes `PAID`. If the stock or the payment is refused, it becomes `FAILED` and any reserved stock goes back.
+## What happens at checkout
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as order-service
+    participant C as catalog-service
+    participant P as payment-service
+    participant S as Stripe
+    B->>O: Place order
+    O->>C: Current prices? (REST)
+    Note over O: PENDING
+    O-)C: OrderCreated
+    C-)P: StockReserved
+    P->>S: Create payment
+    P-)O: PaymentRequired
+    O-->>B: Client secret
+    B->>S: Card details
+    S-)P: Webhook
+    P->>S: Really paid?
+    P-)O: PaymentSucceeded
+    Note over O: PAID
+```
+
+The browser's requests go through the frontend and the gateway, which the diagram leaves out. If the stock or the payment is refused, the order becomes `FAILED` and any reserved stock goes back.
+
+## Design decisions
+
+- **Kafka between services:** if payment-service is down, its events wait until it's back. Only the price lookup is a direct call, because an order can't be saved without it.
+- **Outbox:** order-service and payment-service save each event in the same transaction as the change it describes, so a crash can't lose it. An event may arrive twice, so consumers handle duplicates.
+- **Idempotency keys:** sending the same order twice returns the first one.
+- **Payments are confirmed by the server:** an order becomes `PAID` only after a signed webhook, and after payment-service has asked Stripe itself.
+- **Own login service:** I built it to learn how OpenID Connect works. For a real shop I would use an existing provider.
+- **A different test approach in each service:** a deliberate choice, to use several tools in one project:
+
+| Service | Test approach |
+|---|---|
+| gateway | WireMock |
+| catalog-service | JUnit and RestClient |
+| order-service | REST Assured and Mockito |
+| payment-service | Cucumber |
+| notification-service | Testcontainers Kafka and Awaitility |
+| auth-service | MockMvcTester |
+
+## How I would run it in production
+
+This is a design, not something I built or deployed:
+
+- **ECS Fargate** with two copies of each service, in two availability zones behind a load balancer
+- **RDS Multi-AZ** for PostgreSQL and **MSK** with three brokers for Kafka
+- **A shared Valkey cache** (compatible with Redis) for shirt pages, sessions and rate limit counts, which are in each server's memory today
+- **CloudFront** for photos and static files
+
+At AWS list prices from December 30, 2026, that is about $520 a month before traffic, too much for a shop with no customers. The same containers fit on one server for about $55 a month, and [that setup is included](#run-it-on-a-public-server) but not deployed. The [project page](https://carlos-ortiz03.github.io/ecommerce-microservices/#cost) has the full cost list.
 
 ## Run it
 

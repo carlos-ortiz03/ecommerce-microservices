@@ -21,7 +21,7 @@ public class CheckoutListener {
 
 	@KafkaHandler
 	void on(PaymentRequired event) {
-		orders.requirePayment(event.orderId(), event.paymentUrl());
+		orders.requirePayment(event.orderId(), event.clientSecret());
 	}
 
 	@KafkaHandler

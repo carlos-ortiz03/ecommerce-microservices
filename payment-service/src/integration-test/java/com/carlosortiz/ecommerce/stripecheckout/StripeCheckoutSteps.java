@@ -1,5 +1,6 @@
 package com.carlosortiz.ecommerce.stripecheckout;
 
+import com.carlosortiz.ecommerce.contracts.PaymentRequired;
 import com.carlosortiz.ecommerce.contracts.StockReserved;
 import com.carlosortiz.ecommerce.payment.PublishedEvents;
 import com.carlosortiz.ecommerce.payment.repository.PaymentRepository;
@@ -70,7 +71,7 @@ public class StripeCheckoutSteps {
 		this.events = new PublishedEvents(consumers, jdbc);
 	}
 
-	@Given("the customer has a payment page for an order of {bigdecimal}")
+	@Given("the customer has a checkout for an order of {bigdecimal}")
 	public void customerHasAPaymentPage(BigDecimal total) {
 		stripe.resetAll();
 		stripe.stubFor(post(SESSIONS).willReturn(okJson(session("open", "unpaid"))));
@@ -107,12 +108,12 @@ public class StripeCheckoutSteps {
 		stripeReports("complete", "paid");
 	}
 
-	@Given("the payment page was never saved")
+	@Given("the checkout was never saved")
 	public void paymentPageWasNeverSaved() {
 		jdbc.sql("UPDATE payments SET checkout_id = NULL WHERE order_id = :id").param("id", orderId).update();
 	}
 
-	@Given("Stripe refuses new payment pages")
+	@Given("Stripe refuses new checkouts")
 	public void stripeRefusesNewPages() {
 		stripe.stubFor(post(SESSIONS).willReturn(badRequest().withBody(
 				"{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Simulated refusal\"}}")));
@@ -177,7 +178,7 @@ public class StripeCheckoutSteps {
 		assertThat(payments.findById(orderId).orElseThrow().getStatus()).hasToString(expected);
 	}
 
-	@Then("Stripe was asked for {int} payment page of {int} cents that is valid for {int} minutes")
+	@Then("Stripe was asked for {int} checkout of {int} cents that is valid for {int} minutes")
 	public void stripeWasAskedForAPaymentPage(int times, int cents, int minutes) {
 		var requests = stripe.findAll(postRequestedFor(urlEqualTo(SESSIONS))
 				.withHeader("Idempotency-Key", equalTo("pay-" + orderId)));
@@ -187,6 +188,8 @@ public class StripeCheckoutSteps {
 				.collect(Collectors.toMap(field -> field[0], field -> field[1]));
 		Instant started = payments.findById(orderId).orElseThrow().getCreatedAt();
 		assertThat(form).containsEntry("line_items[0][price_data][unit_amount]", String.valueOf(cents))
+				.containsEntry("ui_mode", "elements")
+				.containsEntry("return_url", "http://localhost:3001/orders/" + orderId + "?paid=1")
 				.containsEntry("client_reference_id", orderId.toString())
 				.containsEntry("allowed_payment_method_types[0]", "card")
 				.containsEntry("line_items[0][price_data][currency]", "usd")
@@ -196,7 +199,12 @@ public class StripeCheckoutSteps {
 						String.valueOf(started.plus(minutes, ChronoUnit.MINUTES).getEpochSecond()));
 	}
 
-	@Then("the payment page was closed")
+	@Then("the customer gets the secret that opens the card form")
+	public void customerGetsTheSecret() {
+		assertThat(events.publishedFor(orderId)).contains(new PaymentRequired(orderId, sessionId + "_secret"));
+	}
+
+	@Then("the checkout was closed")
 	public void paymentPageWasClosed() {
 		stripe.verify(1, postRequestedFor(urlEqualTo(SESSIONS + "/" + sessionId + "/expire")));
 	}
@@ -220,7 +228,7 @@ public class StripeCheckoutSteps {
 	private String session(String status, String paymentStatus) {
 		return """
 				{"id": "%s", "object": "checkout.session", "status": "%s", "payment_status": "%s",
-				 "payment_intent": "pi_1", "url": "https://checkout.stripe.test/%s"}
+				 "payment_intent": "pi_1", "client_secret": "%s_secret"}
 				""".formatted(sessionId, status, paymentStatus, sessionId);
 	}
 

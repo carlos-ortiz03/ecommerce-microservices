@@ -43,9 +43,9 @@ public class StripePaymentProvider implements PaymentProvider {
 	// Build the request only from saved values: Stripe refuses an idempotency key that comes back with other content
 	@Override
 	public ChargeResult charge(Payment payment) {
-		String orderPage = shopUrl + "/orders/" + payment.getOrderId();
 		SessionCreateParams request = SessionCreateParams.builder()
 				.setMode(SessionCreateParams.Mode.PAYMENT)
+				.setUiMode(SessionCreateParams.UiMode.ELEMENTS)
 				.addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
 				// Keep both off: Stripe would otherwise offer other currencies, and bank or Klarna payments through Link
 				.setAdaptivePricing(SessionCreateParams.AdaptivePricing.builder().setEnabled(false).build())
@@ -55,8 +55,7 @@ public class StripePaymentProvider implements PaymentProvider {
 						.build())
 				.setClientReferenceId(payment.getOrderId().toString())
 				.setExpiresAt(payment.getCreatedAt().plus(timeToPay).getEpochSecond())
-				.setSuccessUrl(orderPage + "?paid=1")
-				.setCancelUrl(orderPage)
+				.setReturnUrl(shopUrl + "/orders/" + payment.getOrderId() + "?paid=1")
 				.addLineItem(SessionCreateParams.LineItem.builder()
 						.setQuantity(1L)
 						.setPriceData(SessionCreateParams.LineItem.PriceData.builder()
@@ -69,7 +68,7 @@ public class StripePaymentProvider implements PaymentProvider {
 				.build();
 		try {
 			Session session = stripe.v1().checkout().sessions().create(request, idempotencyKey("pay-", payment));
-			return new ChargeResult.WaitingForCustomer(session.getId(), session.getUrl());
+			return new ChargeResult.WaitingForCustomer(session.getId(), session.getClientSecret());
 		}
 		catch (InvalidRequestException ex) {
 			log.error("Stripe refused the payment for order {}", payment.getOrderId(), ex);
@@ -80,7 +79,7 @@ public class StripePaymentProvider implements PaymentProvider {
 		}
 	}
 
-	// Without a saved checkout ID the customer never got the link, so nothing can have been paid
+	// Without a saved checkout ID the customer never got the payment form, so nothing can have been paid
 	@Override
 	public ChargeResult check(Payment payment) {
 		if (payment.getCheckoutId() == null) {
@@ -92,7 +91,7 @@ public class StripePaymentProvider implements PaymentProvider {
 				return new ChargeResult.Approved();
 			}
 			return session.getStatus().equals("expired") ? new ChargeResult.Declined("The time to pay ran out")
-					: new ChargeResult.WaitingForCustomer(session.getId(), session.getUrl());
+					: new ChargeResult.WaitingForCustomer(session.getId(), session.getClientSecret());
 		}
 		catch (StripeException ex) {
 			throw new PaymentProviderException(ex);

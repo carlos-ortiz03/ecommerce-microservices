@@ -11,7 +11,8 @@ export type Order = {
   id: string;
   status: OrderStatus;
   failureReason: string | null;
-  paymentUrl: string | null;
+  // Opens the card form of this order: only give it to the page of the customer who placed it
+  paymentClientSecret: string | null;
   items: { productId: string; sku: string; productName: string; size: string | null; unitPrice: number; quantity: number; lineTotal: number }[];
   total: number;
   createdAt: string;

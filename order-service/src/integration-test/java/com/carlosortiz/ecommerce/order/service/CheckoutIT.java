@@ -108,16 +108,18 @@ class CheckoutIT {
 	}
 
 	@Test
-	void theCustomerGetsThePaymentLinkUntilTheOrderIsPaid() {
+	void onlyTheCustomerGetsThePaymentSecretAndOnlyUntilTheOrderIsPaid() {
 		UUID order = checkout(UUID.randomUUID().toString(), productInCatalog());
 
-		send(Topics.PAYMENTS, order, new PaymentRequired(order, "https://pay.example/1"));
+		send(Topics.PAYMENTS, order, new PaymentRequired(order, "cs_test_1_secret_1"));
 		await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-				assertThat(paymentUrl(order)).isEqualTo("https://pay.example/1"));
+				assertThat(paymentSecret(order)).isEqualTo("cs_test_1_secret_1"));
+		assertThat(given().port(port).auth().oauth2(TestTokens.ofAdmin()).get("/api/admin/orders?size=100")
+				.then().statusCode(200).extract().asString()).contains(order.toString()).doesNotContain("cs_test_1_secret_1");
 
 		send(Topics.PAYMENTS, order, new PaymentSucceeded(order, new BigDecimal("20.00")));
 		awaitStatus(order, "PAID");
-		assertThat(paymentUrl(order)).isNull();
+		assertThat(paymentSecret(order)).isNull();
 	}
 
 	@Test
@@ -214,8 +216,8 @@ class CheckoutIT {
 				.post("/api/orders").then().statusCode(201).extract().path("id"));
 	}
 
-	private String paymentUrl(UUID order) {
-		return customer().get("/api/orders/{id}", order).path("paymentUrl");
+	private String paymentSecret(UUID order) {
+		return customer().get("/api/orders/{id}", order).path("paymentClientSecret");
 	}
 
 	private void cancel(UUID order) {

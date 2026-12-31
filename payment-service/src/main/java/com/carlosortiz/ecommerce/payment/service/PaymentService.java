@@ -99,12 +99,12 @@ public class PaymentService {
 				payment.fail(reason);
 				yield new PaymentFailed(orderId, reason);
 			}
-			case ChargeResult.WaitingForCustomer(String checkoutId, String url) -> {
+			case ChargeResult.WaitingForCustomer(String checkoutId, String clientSecret) -> {
 				if (checkoutId.equals(payment.getCheckoutId())) {
 					yield null;
 				}
 				payment.waitForCustomer(checkoutId);
-				yield new PaymentRequired(orderId, url);
+				yield new PaymentRequired(orderId, clientSecret);
 			}
 		};
 		if (event == null) {

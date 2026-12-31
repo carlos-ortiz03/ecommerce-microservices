@@ -7,6 +7,9 @@ export function securityPolicy({ nonce, appUrl, authIssuer, development }: Optio
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
+    // Stripe's card fields and the bank's check are frames, so this shop's own code can't read them
+    "connect-src 'self' https://api.stripe.com",
+    "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
     "object-src 'none'",
     "base-uri 'none'",
     // Logging out is a form whose answer redirects to auth-service, and browsers check redirects too

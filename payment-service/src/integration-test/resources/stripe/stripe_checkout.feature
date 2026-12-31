@@ -1,13 +1,14 @@
-Feature: Paying on Stripe's page
-  Stripe takes the card details and reports the result later through a signed webhook.
+Feature: Paying by card with Stripe
+  The customer types the card into Stripe's fields inside the shop. Stripe reports the result later through a signed webhook.
 
   Background:
-    Given the customer has a payment page for an order of 50.00
+    Given the customer has a checkout for an order of 50.00
 
-  Scenario: The customer gets one payment page, valid for an hour
+  Scenario: The customer gets one checkout, valid for an hour
     When the same stock reservation is delivered again
     Then the published events are "PaymentRequired"
-    And Stripe was asked for 1 payment page of 5000 cents that is valid for 60 minutes
+    And the customer gets the secret that opens the card form
+    And Stripe was asked for 1 checkout of 5000 cents that is valid for 60 minutes
 
   Scenario: A paid order is announced once, even when Stripe repeats the webhook
     Given the customer pays
@@ -59,9 +60,9 @@ Feature: Paying on Stripe's page
     When unfinished payments are checked
     Then the published events are "PaymentRequired, PaymentSucceeded"
 
-  Scenario: Cancelling an unpaid order closes the payment page
+  Scenario: Cancelling an unpaid order closes the checkout
     When the order is cancelled
-    Then the payment page was closed
+    Then the checkout was closed
     And nothing was refunded
     And the payment is stored as "CANCELLED"
 
@@ -89,7 +90,7 @@ Feature: Paying on Stripe's page
     Then the payment was refunded
     And the payment is stored as "REFUNDED"
 
-  Scenario: Paying on a page that could not be closed is refunded, never accepted
+  Scenario: Paying in a checkout that could not be closed is refunded, never accepted
     Given Stripe is down
     When the order is cancelled
     And Stripe is back and reports the payment
@@ -99,15 +100,15 @@ Feature: Paying on Stripe's page
     Then the payment was refunded
     And the payment is stored as "REFUNDED"
 
-  Scenario: A payment that never got a page fails instead of keeping the stock
-    Given the payment page was never saved
+  Scenario: A payment that never got a checkout fails instead of keeping the stock
+    Given the checkout was never saved
     And the payment was started 2 hours ago
     When unfinished payments are checked
     Then the published events are "PaymentRequired, PaymentFailed"
     And Stripe was not asked about the payment
 
   Scenario: An order that Stripe refuses fails
-    Given Stripe refuses new payment pages
+    Given Stripe refuses new checkouts
     When stock is reserved for another order
     Then the published events are "PaymentFailed"
     And the payment is stored as "FAILED"
